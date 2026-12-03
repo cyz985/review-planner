@@ -1334,9 +1334,22 @@ input, select, textarea { font-family: inherit; font-size: inherit; color: inher
     .header-right { justify-content: space-between; }
     .app-title { font-size: 1.25rem; text-align: center; }
 
+    /* 首页标题：强制单行，避免手机端断行 */
+    .home-title {
+        font-size: clamp(1.8rem, 10vw, 2.8rem);
+        white-space: nowrap;
+        margin-bottom: 10px;
+    }
+    .home-sub {
+        font-size: clamp(0.7rem, 4vw, 1rem);
+        letter-spacing: 0.15em;
+        white-space: nowrap;
+    }
+    .home-title-wrap { margin-bottom: 20px; }
+
     .card { padding: 15px; border-radius: var(--radius-md); }
     .info-grid { grid-template-columns: 1fr; }
-    .stats-row { grid-template-columns: repeat(2, 1fr); }
+    .stats-row { grid-template-columns: repeat(2, 1fr); gap: 10px; }
 
     .progress-overview { flex-direction: column; gap: 14px; }
     .progress-summary { width: 100%; }
@@ -1347,14 +1360,17 @@ input, select, textarea { font-family: inherit; font-size: inherit; color: inher
     }
     .project-card { min-height: 160px; padding: 18px 16px 14px; }
 
-    .task-grid { grid-template-columns: 1fr; }
-
-    .detail-stats { grid-template-columns: repeat(2, 1fr); }
-
-    .form-row { flex-direction: column; gap: 8px; }
     .calendar-grid { gap: 2px; }
-    .cal-day { font-size: 0.76rem; }
+    .cal-day { font-size: 0.76rem; height: 34px; }
     .btn { padding: 6px 12px; font-size: 0.84rem; }
+
+    /* 待办输入行：手机端竖排 */
+    .todo-input-row { flex-wrap: wrap; }
+    .todo-input-row input[type="date"] { flex: 0 0 auto; }
+
+    /* 底部 footer 竖排 */
+    .app-footer { flex-direction: column; gap: 8px; }
+    .app-footer .btn { width: 100%; }
 }
 
 /* ===== 减少动态 ===== */
