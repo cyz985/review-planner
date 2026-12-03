@@ -196,6 +196,64 @@ const Store = (function () {
     function save(data) {
         try { localStorage.setItem(LS_KEY, JSON.stringify(data)); }
         catch (e) { console.error('Store save error:', e); }
+        // 异步推 Supabase（fire-and-forget，不让 UI 等）
+        if (window.SB && window.SB.SYNC_ENABLED && window.SB.upsertProject && window.SB.init) {
+            window.SB.init().then(() => {
+                const p = data.projects && data.projects.find(x => x.id === data.currentProjectId);
+                if (p) window.SB.upsertProject(p).then(r => {
+                    if (r.error) console.warn('Supabase upsert fail:', r.error.message);
+                });
+            }).catch(() => {});
+        }
+    }
+
+    /** 启动时从 Supabase 拉全量数据，与 localStorage 合并 */
+    async function bootstrap() {
+        // 1. 先本地 load（同步，给 UI 立即渲染）
+        const localData = load();
+        _data = localData;
+
+        // 2. 尝试远程
+        if (!window.SB || !window.SB.SYNC_ENABLED) return { source: 'local', data: localData };
+        try {
+            const sbReady = await Promise.race([
+                window.SB.init().then(() => true).catch(() => false),
+                new Promise(r => setTimeout(() => r(false), 3000))
+            ]);
+            if (!sbReady) return { source: 'local_timeout', data: localData };
+
+            const { projects: remote, error } = await window.SB.fetchAllProjects();
+            if (error) {
+                console.warn('Supabase fetch fail:', error.message);
+                return { source: 'local', data: localData };
+            }
+
+            if (remote.length === 0) {
+                // 远程空：把本地推上去
+                if (localData.projects.length > 0) {
+                    await window.SB.pushAll(localData.projects);
+                }
+                return { source: 'local_pushed', data: localData };
+            }
+
+            // 3. 远程有数据 → 用远程覆盖本地（多人共享同一份）
+            const remoteData = {
+                projects: remote,
+                currentProjectId: localData.currentProjectId || (remote[0] && remote[0].id) || null,
+                inspirations: localData.inspirations || DEFAULT_INSPIRATIONS.slice()
+            };
+            // 字段补齐
+            patchProjectColors(remoteData.projects);
+            remoteData.projects.forEach(p => {
+                if (!Array.isArray(p.todos)) p.todos = [];
+            });
+            _data = remoteData;
+            save(remoteData);
+            return { source: 'remote', data: remoteData };
+        } catch (e) {
+            console.warn('Supabase bootstrap error:', e.message);
+            return { source: 'local', data: localData };
+        }
     }
 
     let _data = null;
@@ -411,6 +469,7 @@ const Store = (function () {
     }
 
     return {
+        bootstrap,
         load,
         getCurrentProject, getAllProjects, switchProject,
         createProject, deleteProject, updateProjectInfo,

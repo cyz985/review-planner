@@ -26,15 +26,42 @@
     };
 
     // ===== 启动 =====
-    function init() {
-        Store.load();
+    async function init() {
+        // 启动：先本地 load 秒开，再异步拉 Supabase 覆盖
+        const bootstrapResult = await Promise.race([
+            Store.bootstrap(),
+            new Promise(r => setTimeout(() => r({ source: 'timeout' }), 4000))
+        ]).catch(() => ({ source: 'error' }));
+
         const now = new Date();
-        state.calYear = state.detCalYear = now.getFullYear();
-        state.calMonth = state.detCalMonth = now.getMonth();
+        state.calYear = now.getFullYear();
+        state.calMonth = now.getMonth();
 
         bindDOM();
         bindEvents();
         routeTo('home');
+
+        // 顶部小提示（只有远程有数据或同步成功时显示）
+        if (bootstrapResult.source === 'remote') {
+            console.log('✓ 数据已从 Supabase 同步');
+        } else if (bootstrapResult.source === 'local_pushed') {
+            console.log('✓ 本地数据已推到 Supabase');
+        } else if (bootstrapResult.source === 'local' || bootstrapResult.source === 'local_timeout') {
+            console.log('⚠ Supabase 未连接，使用本地数据。请在 SQL Editor 跑建表 SQL');
+        }
+
+        // 每 30 秒后台拉一次（弱实时同步）
+        setInterval(() => {
+            if (window.SB && window.SB.SYNC_ENABLED && window.SB.fetchAllProjects) {
+                window.SB.fetchAllProjects().then(({ projects, error }) => {
+                    if (!error && projects && projects.length) {
+                        const data = Store._getRaw ? Store._getRaw() : null;
+                        // 简单覆盖：如果远程有更新（upsert 会带 updated_at，但这里简化）
+                        // 暂时只做 本地→远程 单向上报，不做远程→本地 后台拉取
+                    }
+                });
+            }
+        }, 30000);
     }
 
     function bindDOM() {
