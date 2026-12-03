@@ -71,6 +71,7 @@ const Store = (function () {
             colorIndex: 0,
             tasks: [],
             notes: {},          // 项目级每日便签 { 'YYYY-MM-DD': text }
+            dailyTodos: {},      // 项目级每日待办 { 'YYYY-MM-DD': [{ id, text, done }] }
             createdAt: Date.now()
         };
     }
@@ -86,7 +87,8 @@ const Store = (function () {
             done: false,
             completedHours: 0,
             checkIns: {},
-            dailyNotes: {}  // 任务级每日便签 { 'YYYY-MM-DD': text }
+            dailyNotes: {},     // 任务级每日便签 { 'YYYY-MM-DD': text }
+            dailyTodos: {}      // 任务级每日待办 { 'YYYY-MM-DD': [{ id, text, done }] }
         };
     }
 
@@ -131,7 +133,8 @@ const Store = (function () {
                             done: !!t.done,
                             completedHours: t.completedHours || 0,
                             checkIns: taskCheckIns,
-                            dailyNotes: t.dailyNotes || {}
+                            dailyNotes: t.dailyNotes || {},
+                            dailyTodos: t.dailyTodos || {}
                         };
                     }),
                     createdAt: p.createdAt || Date.now()
@@ -179,6 +182,7 @@ const Store = (function () {
                     if (typeof t.colorIndex !== 'number') t.colorIndex = idx % CANDY_COLORS.length;
                     if (!t.checkIns) t.checkIns = {};
                     if (!t.dailyNotes) t.dailyNotes = {};
+                    if (!t.dailyTodos) t.dailyTodos = {};
                 });
             });
             return data;
@@ -300,13 +304,13 @@ const Store = (function () {
         if (!p) return;
         const t = p.tasks.find(t => t.id === taskId);
         if (!t) return;
-        t.checkIns = {}; t.done = false; t.completedHours = 0; t.dailyNotes = {};
+        t.checkIns = {}; t.done = false; t.completedHours = 0; t.dailyNotes = {}; t.dailyTodos = {};
         save(ensureLoaded());
     }
     function resetProjectProgress() {
         const p = getCurrentProject();
         if (!p) return;
-        p.tasks.forEach(t => { t.checkIns = {}; t.done = false; t.completedHours = 0; t.dailyNotes = {}; });
+        p.tasks.forEach(t => { t.checkIns = {}; t.done = false; t.completedHours = 0; t.dailyNotes = {}; t.dailyTodos = {}; });
         p.notes = {};
         save(ensureLoaded());
     }
@@ -377,6 +381,38 @@ const Store = (function () {
     function getCandyColor(colorIndex) { return CANDY_COLORS[colorIndex % CANDY_COLORS.length]; }
     function getCandyColors() { return CANDY_COLORS.slice(); }
 
+    // ====== 每日待办：项目级 ======
+    function getProjectTodos(dateStr) {
+        const p = getCurrentProject(); if (!p) return [];
+        return (p.dailyTodos && p.dailyTodos[dateStr]) || [];
+    }
+    function addProjectTodo(dateStr, text) {
+        if (!text || !text.trim()) return;
+        const p = getCurrentProject(); if (!p) return;
+        if (!p.dailyTodos) p.dailyTodos = {};
+        if (!p.dailyTodos[dateStr]) p.dailyTodos[dateStr] = [];
+        p.dailyTodos[dateStr].push({
+            id: 'td_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            text: text.trim(), done: false
+        });
+        save(ensureLoaded());
+    }
+    function toggleProjectTodo(dateStr, todoId) {
+        const p = getCurrentProject(); if (!p) return;
+        const list = p.dailyTodos && p.dailyTodos[dateStr];
+        if (!list) return;
+        const item = list.find(x => x.id === todoId);
+        if (item) { item.done = !item.done; save(ensureLoaded()); }
+    }
+    function deleteProjectTodo(dateStr, todoId) {
+        const p = getCurrentProject(); if (!p) return;
+        const list = p.dailyTodos && p.dailyTodos[dateStr];
+        if (!list) return;
+        p.dailyTodos[dateStr] = list.filter(x => x.id !== todoId);
+        if (p.dailyTodos[dateStr].length === 0) delete p.dailyTodos[dateStr];
+        save(ensureLoaded());
+    }
+
     return {
         load,
         getCurrentProject, getAllProjects, switchProject,
@@ -385,6 +421,7 @@ const Store = (function () {
         toggleTaskCheckIn, resetTaskCheckIns, resetProjectProgress,
         setProjectNote, getProjectNote,
         setTaskNote, getTaskNote,
+        getProjectTodos, addProjectTodo, toggleProjectTodo, deleteProjectTodo,
         getInspirations, addInspiration, deleteInspiration, updateInspiration,
         clearAll, exportJSON, getCandyColor, getCandyColors, todayStr
     };

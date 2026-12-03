@@ -9,13 +9,11 @@
     // ===== 界面路由状态 =====
     const state = {
         view: 'home',          // home | projects | detail
-        projectId: null,       // 当前进入 detail 的项目
-        taskId: null,          // detail 视图下选中的子任务（null 显示子任务列表）
+        projectId: null,
         calYear: 0, calMonth: 0,
-        detCalYear: 0, detCalMonth: 0
+        todoDate: Store.todayStr()  // 当前待办查看的日期
     };
 
-    let editingTaskId = null;
     let toastTimer = null;
     let DOM = {};
     function getEl(id) { return document.getElementById(id); }
@@ -93,30 +91,13 @@
             calTitle: getEl('calTitle'),
             calendarGrid: getEl('calendarGrid'),
             btnTodayCheckin: getEl('btnTodayCheckin'),
-            btnAddTask: getEl('btnAddTask'),
-            btnSaveTask: getEl('btnSaveTask'),
-            btnCancelTask: getEl('btnCancelTask'),
-            taskForm: getEl('taskForm'),
-            taskName: getEl('taskName'),
-            taskHours: getEl('taskHours'),
-            taskDifficulty: getEl('taskDifficulty'),
-            taskNote: getEl('taskNote'),
-            taskGrid: getEl('taskGrid'),
-            emptyHint: getEl('emptyHint'),
-            // 子任务详情
-            detailCard: getEl('detailCard'),
-            btnBackToTasks: getEl('btnBackToTasks'),
-            btnEditDetail: getEl('btnEditDetail'),
-            btnResetDetail: getEl('btnResetDetail'),
-            detailHeader: getEl('detailHeader'),
-            detailDailyPlan: getEl('detailDailyPlan'),
-            detailCalendarGrid: getEl('detailCalendarGrid'),
-            detCalPrev: getEl('detCalPrev'),
-            detCalNext: getEl('detCalNext'),
-            detCalTitle: getEl('detCalTitle'),
-            detailStats: getEl('detailStats'),
-            reviewCard: getEl('reviewCard'),
-            reviewList: getEl('reviewList'),
+            // 每日待办
+            btnTodoPrevDay: getEl('btnTodoPrevDay'),
+            btnTodoNextDay: getEl('btnTodoNextDay'),
+            btnTodoToday: getEl('btnTodoToday'),
+            todoDateLabel: getEl('todoDateLabel'),
+            todoList: getEl('todoList'),
+            todoInput: getEl('todoInput'),
             btnExportText: getEl('btnExportText'),
             btnResetProject: getEl('btnResetProject'),
             btnClearAll: getEl('btnClearAll'),
@@ -137,7 +118,6 @@
     // ===== 界面路由 =====
     function routeTo(viewName, extra) {
         state.view = viewName;
-        state.taskId = null; // 每次切界面清掉任务详情
         DOM.viewHome.classList.toggle('hidden', viewName !== 'home');
         DOM.viewProjects.classList.toggle('hidden', viewName !== 'projects');
         DOM.viewDetail.classList.toggle('hidden', viewName !== 'detail');
@@ -261,7 +241,6 @@
             Store.updateProjectInfo({ deadline: DOM.inputDeadline.value });
             renderStats();
             renderCalendar();
-            if (state.taskId) renderTaskDetailPanel();
         });
         DOM.inputDailyHours.addEventListener('change', () => {
             Store.updateProjectInfo({ dailyHours: DOM.inputDailyHours.value });
@@ -298,83 +277,40 @@
             openNoteModal('project', key, null);
         });
 
-        // 子任务表单
-        DOM.btnAddTask.addEventListener('click', () => {
-            editingTaskId = null;
-            DOM.taskForm.classList.remove('hidden');
-            DOM.taskName.value = '';
-            DOM.taskHours.value = '';
-            DOM.taskDifficulty.value = 'medium';
-            DOM.taskNote.value = '';
-            DOM.btnSaveTask.textContent = '保存';
-            DOM.taskName.focus();
+        // 每日待办
+        function shiftTodoDay(delta) {
+            const [y, m, d] = state.todoDate.split('-').map(Number);
+            const dt = new Date(y, m - 1, d);
+            dt.setDate(dt.getDate() + delta);
+            state.todoDate = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+            renderTodoList();
+        }
+        DOM.btnTodoPrevDay.addEventListener('click', () => shiftTodoDay(-1));
+        DOM.btnTodoNextDay.addEventListener('click', () => shiftTodoDay(1));
+        DOM.btnTodoToday.addEventListener('click', () => {
+            state.todoDate = Store.todayStr();
+            renderTodoList();
         });
-        DOM.btnCancelTask.addEventListener('click', () => {
-            DOM.taskForm.classList.add('hidden');
-            editingTaskId = null;
-        });
-        DOM.btnSaveTask.addEventListener('click', () => handleSaveTask());
-
-        // 子任务卡片网格
-        DOM.taskGrid.addEventListener('click', e => {
-            const tgt = e.target.closest('[data-action], .task-card');
-            if (!tgt) return;
-            const act = tgt.dataset.action;
-            const taskId = tgt.dataset.taskId || (tgt.classList.contains('task-card') ? tgt.dataset.taskId : null);
-            if (act) {
-                e.stopPropagation();
-                const tId = tgt.dataset.taskId;
-                switch (act) {
-                    case 'toggle':
-                        Store.toggleTaskDone(tId);
-                        renderProgress(); renderCalendar();
-                        renderTaskGrid(); renderReviewList();
-                        break;
-                    case 'delete':
-                        if (!confirm('确定删除这个任务吗？')) return;
-                        Store.deleteTask(tId);
-                        renderAllOnDetail();
-                        showToast('已删除');
-                        break;
-                }
-                return;
-            }
-            // 点击卡片 → 进入任务专属详情
-            if (tgt.classList.contains('task-card') && tgt.dataset.taskId) {
-                state.taskId = tgt.dataset.taskId;
-                renderAllOnDetail();
-                DOM.detailCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        DOM.todoInput.addEventListener('keydown', e => {
+            if (e.key === 'Enter') {
+                const val = DOM.todoInput.value.trim();
+                if (!val) return;
+                Store.addProjectTodo(state.todoDate, val);
+                DOM.todoInput.value = '';
+                renderTodoList();
             }
         });
-
-        // 任务详情面板返回 / 重置 / 编辑
-        DOM.btnBackToTasks.addEventListener('click', () => {
-            state.taskId = null;
-            renderAllOnDetail();
-        });
-        DOM.btnResetDetail.addEventListener('click', () => {
-            if (!state.taskId) return;
-            const p = Store.getCurrentProject();
-            const t = p && p.tasks.find(x => x.id === state.taskId);
-            if (!t) return;
-            if (!confirm(`确定重置「${t.name}」的打卡记录吗？`)) return;
-            Store.resetTaskCheckIns(state.taskId);
-            renderAllOnDetail();
-            showToast('已重置该任务打卡');
-        });
-        DOM.btnEditDetail.addEventListener('click', () => {
-            if (!state.taskId) return;
-            openEditTask(state.taskId);
-        });
-
-        // 任务详情日历
-        DOM.detCalPrev.addEventListener('click', () => { state.detCalMonth--; if (state.detCalMonth < 0) { state.detCalMonth = 11; state.detCalYear--; } if (state.taskId) renderTaskDetailPanel(); });
-        DOM.detCalNext.addEventListener('click', () => { state.detCalMonth++; if (state.detCalMonth > 11) { state.detCalMonth = 0; state.detCalYear++; } if (state.taskId) renderTaskDetailPanel(); });
-
-        DOM.detailCalendarGrid.addEventListener('click', e => {
-            const cell = e.target.closest('.cal-day:not(.cal-empty)');
-            if (!cell || !state.taskId) return;
-            openNoteModal('task', cell.dataset.key, state.taskId);
+        DOM.todoList.addEventListener('click', e => {
+            const item = e.target.closest('.todo-item');
+            if (!item) return;
+            const id = item.dataset.id;
+            if (e.target.classList.contains('todo-check')) {
+                Store.toggleProjectTodo(state.todoDate, id);
+                renderTodoList();
+            } else if (e.target.classList.contains('todo-del')) {
+                Store.deleteProjectTodo(state.todoDate, id);
+                renderTodoList();
+            }
         });
 
         // 底部操作
@@ -733,32 +669,18 @@
     // ===== 项目详情页 =====
     function renderDetailView() {
         const p = Store.getCurrentProject();
-        if (!p) {
-            routeTo('projects');
-            return;
-        }
+        if (!p) { routeTo('projects'); return; }
         DOM.detailTitle.textContent = p.name;
-        // 基础信息回填
         DOM.inputProjectName.value = p.name;
         DOM.inputExamName.value = p.examName || '';
         DOM.inputDeadline.value = p.deadline || '';
         DOM.inputDailyHours.value = p.dailyHours || 2;
+        state.todoDate = Store.todayStr(); // 每次进详情重置待办日期为今天
 
         renderStats();
         renderProgress();
         renderCalendar();
-
-        // 子任务列表 or 子任务详情
-        if (state.taskId) {
-            DOM.taskGrid.classList.add('hidden');
-            DOM.emptyHint.classList.add('hidden');
-            DOM.taskForm.classList.add('hidden');
-            renderTaskDetailPanel();
-        } else {
-            DOM.detailCard.classList.add('hidden');
-            renderTaskGrid();
-        }
-        renderReviewList();
+        renderTodoList();
     }
 
     function renderAllOnDetail() {
@@ -766,9 +688,29 @@
         renderStats();
         renderProgress();
         renderCalendar();
-        if (state.taskId) renderTaskDetailPanel();
-        else renderTaskGrid();
-        renderReviewList();
+        renderTodoList();
+    }
+
+    // ===== 每日待办渲染 =====
+    function renderTodoList() {
+        const today = Store.todayStr();
+        const label = state.todoDate === today
+            ? '今天 · ' + state.todoDate.slice(5)
+            : state.todoDate.slice(5) + ' 日';
+        DOM.todoDateLabel.textContent = label;
+
+        const list = Store.getProjectTodos(state.todoDate);
+        if (!list.length) {
+            DOM.todoList.innerHTML = `<div class="todo-empty">${state.todoDate === today ? '今天还没有待办，下面加一条吧～' : '这一天还没有待办'}</div>`;
+            return;
+        }
+        DOM.todoList.innerHTML = list.map(item => `
+            <div class="todo-item ${item.done ? 'done' : ''}" data-id="${item.id}">
+                <div class="todo-check"></div>
+                <span class="todo-text">${escapeHTML(item.text)}</span>
+                <button class="todo-del" title="删除">×</button>
+            </div>
+        `).join('');
     }
 
     function renderStats() {
@@ -843,185 +785,6 @@
         renderProjectNoteBoard();
     }
 
-    function renderTaskGrid() {
-        const p = Store.getCurrentProject();
-        DOM.taskGrid.innerHTML = '';
-        if (!p || !p.tasks.length) {
-            DOM.emptyHint.classList.remove('hidden');
-            return;
-        }
-        DOM.emptyHint.classList.add('hidden');
-        DOM.taskGrid.classList.remove('hidden');
-
-        const diffMap = { easy: '简单', medium: '中等', hard: '难点' };
-        p.tasks.forEach(t => {
-            const candy = Store.getCandyColor(t.colorIndex);
-            const est = t.estimatedHours || 0;
-            const checkDays = Object.keys(t.checkIns || {}).length;
-            const perDay = est > 0 ? Math.max(est / 7, 0.1) : 0;
-            const doneHours = Math.min(est, checkDays * perDay);
-            const percent = est > 0 ? Math.round((doneHours / est) * 100) : 0;
-            const isDone = percent >= 100 || t.done;
-
-            const card = document.createElement('div');
-            card.className = 'task-card' + (isDone ? ' task-done' : '');
-            card.dataset.taskId = t.id;
-            card.style.background = candy;
-            card.innerHTML = `
-                <div class="task-card-top">
-                    <span class="task-difficulty-chip ${t.difficulty}">${diffMap[t.difficulty] || t.difficulty}</span>
-                    <div class="task-card-check ${isDone ? 'checked' : ''}" data-action="toggle" data-task-id="${t.id}" title="标记完成">
-                        <svg viewBox="0 0 24 24"><polyline points="5 12 10 17 19 8"></polyline></svg>
-                    </div>
-                </div>
-                <div class="task-card-name">${escapeHTML(t.name)}</div>
-                <div class="task-card-info">
-                    <span>预估 ${est}h</span>
-                    <span>已打卡 ${checkDays}天</span>
-                </div>
-                <div class="task-card-bar">
-                    <div class="task-card-bar-fill" style="width:${percent}%"></div>
-                </div>
-                <div class="task-card-actions">
-                    <button data-action="delete" data-task-id="${t.id}" title="删除">删除</button>
-                </div>
-            `;
-            DOM.taskGrid.appendChild(card);
-        });
-    }
-
-    // ===== 子任务专属详情 =====
-    function renderTaskDetailPanel() {
-        const p = Store.getCurrentProject();
-        const t = p && p.tasks.find(x => x.id === state.taskId);
-        if (!t) {
-            state.taskId = null;
-            DOM.detailCard.classList.add('hidden');
-            return;
-        }
-        DOM.detailCard.classList.remove('hidden');
-        DOM.taskGrid.classList.add('hidden');
-
-        // 头部
-        const candy = Store.getCandyColor(t.colorIndex);
-        const diffMap = { easy: '简单', medium: '中等', hard: '难点' };
-        DOM.detailHeader.style.background = candy;
-        DOM.detailHeader.innerHTML = `
-            <div class="detail-header-name">${escapeHTML(t.name)}</div>
-            <div class="detail-header-meta">
-                <span class="task-difficulty-chip ${t.difficulty}">${diffMap[t.difficulty] || t.difficulty}</span>
-                <span>预估 ${t.estimatedHours}h</span>
-                <span>打卡 ${Object.keys(t.checkIns || {}).length} 天</span>
-            </div>
-            ${t.note ? `<div class="detail-header-note">📝 ${escapeHTML(t.note)}</div>` : ''}
-        `;
-
-        // 每日排布
-        const plan = Planner.buildTaskDailyPlan(p, t);
-        DOM.detailDailyPlan.innerHTML = '';
-        if (plan.length === 0) {
-            DOM.detailDailyPlan.innerHTML = '<div class="daily-plan-empty">请先填写截止日期和每日时长～</div>';
-        } else {
-            plan.forEach(item => {
-                const div = document.createElement('div');
-                div.className = 'daily-plan-item';
-                if (item.completed) div.classList.add('completed');
-                if (item.isToday) div.classList.add('today');
-                div.innerHTML = `
-                    <span class="daily-plan-date">${escapeHTML(item.label)} · ${item.date.slice(5)}</span>
-                    <span class="daily-plan-hours">${item.hours.toFixed(2)}h / 天${item.completed ? ' ✓' : ''}</span>
-                `;
-                DOM.detailDailyPlan.appendChild(div);
-            });
-        }
-
-        // 详情日历
-        DOM.detCalTitle.textContent = `${state.detCalYear}年 ${state.detCalMonth + 1}月`;
-        const cells = Planner.buildCalendar(state.detCalYear, state.detCalMonth, t.checkIns, null);
-        DOM.detailCalendarGrid.innerHTML = '';
-        const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
-        weekdays.forEach(w => {
-            const l = document.createElement('div');
-            l.className = 'cal-day-label';
-            l.textContent = w;
-            DOM.detailCalendarGrid.appendChild(l);
-        });
-        cells.forEach(c => {
-            const el = document.createElement('div');
-            el.dataset.key = c.key;
-            if (c.empty) {
-                el.className = 'cal-day cal-empty';
-            } else {
-                el.className = 'cal-day';
-                el.textContent = c.date;
-                if (c.isToday) el.classList.add('cal-today');
-                if (c.isDone) el.classList.add('cal-done');
-                if (t.dailyNotes && t.dailyNotes[c.key]) el.classList.add('has-note');
-                el.title = c.isDone ? '已打卡 · 点击编辑便签' : '点击打卡并写便签';
-            }
-            DOM.detailCalendarGrid.appendChild(el);
-        });
-
-        // 详情统计
-        const ts = Planner.taskStats(p, t.id);
-        DOM.detailStats.innerHTML = `
-            <div class="detail-stat"><div class="detail-stat-label">预估时长</div><div class="detail-stat-value">${ts.est.toFixed(1)}h</div></div>
-            <div class="detail-stat"><div class="detail-stat-label">已折算</div><div class="detail-stat-value">${ts.doneHours.toFixed(1)}h</div></div>
-            <div class="detail-stat"><div class="detail-stat-label">打卡天数</div><div class="detail-stat-value">${ts.checkDays} 天</div></div>
-            <div class="detail-stat"><div class="detail-stat-label">连续打卡</div><div class="detail-stat-value">${ts.streak} 天</div></div>
-        `;
-    }
-
-    function renderReviewList() {
-        const p = Store.getCurrentProject();
-        if (!p) { DOM.reviewCard.classList.add('hidden'); return; }
-        const list = Planner.reviewCandidates(p);
-        if (!list.length) { DOM.reviewCard.classList.add('hidden'); return; }
-        DOM.reviewCard.classList.remove('hidden');
-        DOM.reviewList.innerHTML = '';
-        list.forEach(r => {
-            const item = document.createElement('div');
-            item.className = 'review-item';
-            item.innerHTML = `
-                <div class="project-card-name" style="font-size:1rem;">${escapeHTML(r.taskName)}</div>
-                <div class="project-card-exam">上次完成：${r.lastDate}</div>
-                <span class="review-mark">${r.label}</span>
-            `;
-            DOM.reviewList.appendChild(item);
-        });
-    }
-
-    // ===== 任务表单操作 =====
-    function handleSaveTask() {
-        const name = DOM.taskName.value.trim();
-        if (!name) { showToast('请填写任务名称'); return; }
-        const hours = Number(DOM.taskHours.value) || 1;
-        const difficulty = DOM.taskDifficulty.value;
-        const note = DOM.taskNote.value.trim();
-        if (editingTaskId) {
-            Store.updateTask(editingTaskId, { name, estimatedHours: hours, difficulty, note });
-            showToast('已更新');
-        } else {
-            Store.addTask(name, hours, difficulty, note);
-            showToast('已添加');
-        }
-        DOM.taskForm.classList.add('hidden');
-        editingTaskId = null;
-        renderAllOnDetail();
-    }
-    function openEditTask(taskId) {
-        const p = Store.getCurrentProject();
-        const t = p && p.tasks.find(x => x.id === taskId);
-        if (!t) return;
-        editingTaskId = taskId;
-        DOM.taskForm.classList.remove('hidden');
-        DOM.taskName.value = t.name;
-        DOM.taskHours.value = t.estimatedHours;
-        DOM.taskDifficulty.value = t.difficulty;
-        DOM.taskNote.value = t.note || '';
-        DOM.btnSaveTask.textContent = '更新';
-        DOM.taskForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
 
     // ===== 通用 =====
     function handleClearAll() {

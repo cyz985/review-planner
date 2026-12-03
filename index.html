@@ -164,70 +164,23 @@
                 <div class="note-board hidden" id="projectNoteBoard"></div>
             </section>
 
-            <!-- 子任务看板（点击进入任务专属详情） -->
-            <section class="card sub-task-card">
+            <!-- 每日待办（替换原子任务看板） -->
+            <section class="card todo-card">
                 <div class="card-header">
-                    <h2 class="card-title">子任务</h2>
-                    <button class="btn btn-primary" id="btnAddTask">＋ 添加任务</button>
-                </div>
-                <div class="task-form hidden" id="taskForm">
-                    <div class="form-row">
-                        <input type="text" id="taskName" placeholder="任务名称，如：背List 1-10">
-                    </div>
-                    <div class="form-row">
-                        <input type="number" id="taskHours" placeholder="预估总时长（小时）" min="0.1" step="0.1">
-                        <select id="taskDifficulty">
-                            <option value="easy">简单</option>
-                            <option value="medium" selected>中等</option>
-                            <option value="hard">难点</option>
-                        </select>
-                    </div>
-                    <div class="form-row">
-                        <textarea id="taskNote" placeholder="备注（可选）"></textarea>
-                    </div>
-                    <div class="form-actions">
-                        <button class="btn btn-primary" id="btnSaveTask">保存</button>
-                        <button class="btn btn-ghost" id="btnCancelTask">取消</button>
+                    <h2 class="card-title">每日待办</h2>
+                    <div class="todo-date-switch">
+                        <button class="btn-ghost-xs" id="btnTodoPrevDay">‹</button>
+                        <span class="todo-date" id="todoDateLabel">--</span>
+                        <button class="btn-ghost-xs" id="btnTodoNextDay">›</button>
+                        <button class="btn-ghost-xs" id="btnTodoToday">今天</button>
                     </div>
                 </div>
-                <div class="task-grid" id="taskGrid"></div>
-                <div class="empty-hint hidden" id="emptyHint">还没有子任务哦，点击「添加任务」开始吧～</div>
-            </section>
-
-            <!-- 子任务专属详情面板 -->
-            <section class="card detail-card hidden" id="detailCard">
-                <div class="card-header">
-                    <button class="btn btn-ghost" id="btnBackToTasks">← 返回子任务</button>
-                    <div class="detail-actions">
-                        <button class="btn btn-ghost-sm" id="btnEditDetail">编辑任务</button>
-                        <button class="btn btn-danger-sm" id="btnResetDetail">重置打卡</button>
-                    </div>
+                <div class="todo-list" id="todoList">
+                    <div class="todo-empty">今天还没有待办，下面输入框加一条吧～</div>
                 </div>
-                <div class="detail-header" id="detailHeader"></div>
-
-                <div class="detail-section">
-                    <h3 class="section-title">每日复习排布方案</h3>
-                    <div class="daily-plan" id="detailDailyPlan"></div>
+                <div class="todo-input-row">
+                    <input type="text" id="todoInput" placeholder="＋ 今天要做什么？按回车添加">
                 </div>
-
-                <div class="detail-section">
-                    <h3 class="section-title">打卡日历</h3>
-                    <div class="detail-cal-nav">
-                        <button class="btn btn-ghost-sm" id="detCalPrev">‹</button>
-                        <span class="cal-title" id="detCalTitle">--</span>
-                        <button class="btn btn-ghost-sm" id="detCalNext">›</button>
-                    </div>
-                    <div class="calendar-grid" id="detailCalendarGrid"></div>
-                    <p class="detail-cal-hint">点击日期可切换该任务的打卡状态</p>
-                </div>
-
-                <div class="detail-stats" id="detailStats"></div>
-            </section>
-
-            <!-- 难点复盘 -->
-            <section class="card review-card hidden" id="reviewCard">
-                <div class="card-header"><h2 class="card-title">难点复盘提醒</h2></div>
-                <div class="review-list" id="reviewList"></div>
             </section>
 
             <!-- 底部操作栏 -->
