@@ -41,6 +41,10 @@ const Planner = (function () {
                 merged[k] = true;
             });
         });
+        // 项目级 notes 里的日期也视为"有学习记录"
+        Object.keys((project && project.notes) || {}).forEach(k => {
+            merged[k] = true;
+        });
         return merged;
     }
 

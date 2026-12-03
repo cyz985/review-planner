@@ -154,7 +154,10 @@
                     <span class="legend-item"><i class="dot dot-plan"></i>有安排</span>
                     <span class="legend-item"><i class="dot dot-done"></i>已打卡</span>
                     <span class="legend-item"><i class="dot dot-today"></i>今天</span>
+                    <span class="legend-item"><i class="dot dot-note"></i>有便签</span>
                 </div>
+                <!-- 当月便签贴纸区 -->
+                <div class="note-board hidden" id="projectNoteBoard"></div>
             </section>
 
             <!-- 子任务看板（点击进入任务专属详情） -->
@@ -242,6 +245,27 @@
                 <div class="modal-actions">
                     <button class="btn btn-primary" id="btnConfirmNewProject">创建</button>
                     <button class="btn btn-ghost" id="btnCancelNewProject">取消</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============ 便签编辑弹窗 ============ -->
+        <div class="modal hidden" id="noteModal">
+            <div class="modal-content note-modal-content">
+                <div class="note-modal-paper">
+                    <div class="note-paper-corner top-left"></div>
+                    <div class="note-paper-corner top-right"></div>
+                    <div class="note-paper-tape"></div>
+                    <div class="note-paper-date" id="noteDateLabel">--</div>
+                    <textarea id="noteTextarea" placeholder="今天有什么想记下的感受？这道题怎么做的？哪里卡住了？"></textarea>
+                    <div class="note-paper-footer">
+                        <span id="noteContext">项目便签</span>
+                        <div class="modal-actions">
+                            <button class="btn btn-ghost" id="btnNoteDelete">清空</button>
+                            <button class="btn btn-primary" id="btnNoteSave">保存便签</button>
+                            <button class="btn btn-ghost" id="btnNoteClose">关闭</button>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

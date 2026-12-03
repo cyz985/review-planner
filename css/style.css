@@ -473,6 +473,25 @@ input, select, textarea { font-family: inherit; font-size: inherit; color: inher
 .dot-plan { background: var(--c-candy-5); }
 .dot-done { background: var(--c-candy-4); }
 .dot-today { background: var(--color-primary); }
+.dot-note { background: #FFE4A3; position: relative; }
+.dot-note::after {
+    content: ''; position: absolute; top: -1px; right: -1px;
+    width: 4px; height: 4px; background: #E8B64C; border-radius: 50%;
+}
+
+/* 日历格子上的便签小纸片角标 */
+.cal-day.has-note { cursor: pointer; }
+.cal-day.has-note::after {
+    content: '';
+    position: absolute;
+    bottom: 2px; right: 2px;
+    width: 0; height: 0;
+    border-style: solid;
+    border-width: 7px 0 0 7px;
+    border-color: transparent #FFD66B transparent transparent;
+    filter: drop-shadow(-1px -1px 1px rgba(0,0,0,0.1));
+    pointer-events: none;
+}
 
 /* 任务表单 */
 .task-form {
@@ -796,6 +815,197 @@ input, select, textarea { font-family: inherit; font-size: inherit; color: inher
 .detail-stat-value {
     font-family: var(--font-kai); font-size: 1.2rem;
     font-weight: 600; color: var(--color-primary-dark);
+}
+
+/* ===== 便签贴纸区 ===== */
+.note-board {
+    margin-top: 16px;
+    padding: 14px;
+    background: linear-gradient(135deg, #FFF8F0, #FFF5E8);
+    border-radius: var(--radius-md);
+    border: 1px dashed #E8D8C0;
+    min-height: 60px;
+    position: relative;
+}
+.note-board-title {
+    font-size: 0.85rem;
+    color: var(--color-text-secondary);
+    margin-bottom: 10px;
+    padding-left: 8px;
+    border-left: 3px solid #FFD66B;
+}
+.note-board-wrapper {
+    display: flex; flex-wrap: wrap; gap: 14px;
+}
+
+/* 单张便签纸 */
+.sticky-note {
+    width: 140px; min-height: 90px;
+    padding: 14px 12px 12px;
+    border-radius: 4px;
+    position: relative;
+    cursor: pointer;
+    box-shadow: 2px 3px 10px rgba(120, 100, 80, 0.18);
+    transition: transform 0.2s;
+    font-family: var(--font-kai);
+    color: #5B4636;
+    font-size: 0.88rem;
+    line-height: 1.55;
+    display: flex;
+    flex-direction: column;
+}
+.sticky-note:hover { transform: translateY(-3px) rotate(0deg) !important; z-index: 5; box-shadow: 4px 6px 14px rgba(120,100,80,0.25); }
+.sticky-note .sn-date {
+    font-size: 0.72rem;
+    color: #8B7460;
+    margin-bottom: 6px;
+    font-family: var(--font-sans);
+    letter-spacing: 0.03em;
+}
+.sticky-note .sn-text {
+    flex: 1;
+    word-break: break-word;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+}
+/* 顶部胶带 */
+.sticky-note .sn-tape {
+    position: absolute;
+    top: -8px; left: 50%;
+    transform: translateX(-50%) rotate(-3deg);
+    width: 56px; height: 16px;
+    background: rgba(255, 220, 140, 0.72);
+    border-left: 1px solid rgba(200, 180, 120, 0.35);
+    border-right: 1px solid rgba(200, 180, 120, 0.35);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    pointer-events: none;
+}
+/* 右下角翻折 */
+.sticky-note::after {
+    content: '';
+    position: absolute;
+    bottom: 0; right: 0;
+    width: 14px; height: 14px;
+    background: linear-gradient(225deg, transparent 50%, rgba(160, 140, 120, 0.18) 50%);
+    border-radius: 0 0 4px 0;
+    pointer-events: none;
+}
+
+/* ===== 便签编辑弹窗 - 纸张效果 ===== */
+.note-modal-content {
+    background: transparent;
+    box-shadow: none;
+    padding: 0;
+    max-width: 460px;
+    width: 100%;
+}
+.note-modal-paper {
+    position: relative;
+    background: #FFF9D9;
+    padding: 36px 24px 20px;
+    border-radius: 4px;
+    box-shadow:
+        0 2px 4px rgba(0,0,0,0.08),
+        0 12px 24px rgba(0,0,0,0.18),
+        inset 0 -30px 30px -20px rgba(0,0,0,0.04);
+    transform: rotate(-0.8deg);
+}
+/* 纸张纹理：细密横线 */
+.note-modal-paper::before {
+    content: '';
+    position: absolute;
+    left: 0; right: 0; top: 0; bottom: 0;
+    background-image: repeating-linear-gradient(
+        transparent 0,
+        transparent 34px,
+        rgba(200, 180, 120, 0.18) 34px,
+        rgba(200, 180, 120, 0.18) 35px
+    );
+    pointer-events: none;
+    border-radius: 4px;
+}
+/* 左侧红线（仿便签纸） */
+.note-modal-paper::after {
+    content: '';
+    position: absolute;
+    left: 28px; top: 0; bottom: 0;
+    width: 1px;
+    background: rgba(232, 140, 140, 0.45);
+    pointer-events: none;
+}
+/* 顶部胶带 */
+.note-paper-tape {
+    position: absolute;
+    top: -12px; left: 50%;
+    transform: translateX(-50%) rotate(-2deg);
+    width: 100px; height: 24px;
+    background: rgba(255, 210, 130, 0.75);
+    border-left: 1px solid rgba(200, 180, 120, 0.35);
+    border-right: 1px solid rgba(200, 180, 120, 0.35);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+/* 四角钉头 */
+.note-paper-corner {
+    position: absolute;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #A89580, #6D5A48);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.3), inset -1px -1px 2px rgba(0,0,0,0.3);
+}
+.note-paper-corner.top-left { top: 8px; left: 8px; }
+.note-paper-corner.top-right { top: 8px; right: 8px; }
+
+.note-paper-date {
+    font-family: var(--font-kai);
+    font-size: 1.05rem;
+    color: #8B6B48;
+    margin-bottom: 14px;
+    position: relative;
+    z-index: 1;
+    padding-left: 14px;
+}
+#noteTextarea {
+    width: 100%;
+    min-height: 160px;
+    border: none;
+    background: transparent;
+    font-family: var(--font-kai);
+    font-size: 1rem;
+    color: #5B4636;
+    line-height: 35px;  /* 和纸张纹理对齐 */
+    outline: none;
+    resize: vertical;
+    padding-left: 14px;
+    position: relative;
+    z-index: 1;
+}
+#noteTextarea::placeholder { color: rgba(139, 107, 72, 0.5); }
+
+.note-paper-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 14px;
+    position: relative;
+    z-index: 1;
+    padding-left: 14px;
+}
+.note-paper-footer #noteContext {
+    font-size: 0.78rem;
+    color: #8B7460;
+    font-family: var(--font-sans);
+}
+.note-paper-footer .modal-actions button {
+    background: #fffbea;
+    border: 1px solid rgba(200, 180, 120, 0.35);
+    color: #8B6B48;
+}
+.note-paper-footer .modal-actions button.btn-primary {
+    background: #F4A7B9;
+    color: #fff;
+    border: 1px solid transparent;
 }
 
 /* 难点复盘 */
