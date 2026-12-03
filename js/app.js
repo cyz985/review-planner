@@ -587,7 +587,9 @@
             const span = document.createElement('div');
             span.className = 'home-quote';
             span.textContent = q;
-            const color = colors[Math.floor(Math.random() * colors.length)];
+            // 颜色洗牌后不重复分配（每种颜色在一次渲染里只出现一次）
+            const shuffledColors = colors.slice().sort(() => Math.random() - 0.5);
+            const color = shuffledColors[i % shuffledColors.length];
             span.style.background = color;
             span.style.color = pickTextColor(color);
             span.style.fontSize = (0.85 + Math.random() * 0.4) + 'rem';

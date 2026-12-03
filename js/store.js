@@ -11,8 +11,10 @@ const Store = (function () {
     const LS_KEY = 'review_planner_data_v3_1';
 
     const CANDY_COLORS = [
-        '#FFC9D9', '#FFE0B5', '#FFF0A8', '#C8EDD5', '#B8DCF0', '#D4C4F5',
-        '#FFD6C0', '#C9F0E8', '#F5C6E0', '#FFE4A3', '#B7E8D4', '#C5D4F5'
+        /* 粉橙系 */ '#FFC9D9', '#FFD6C0', '#F5C6E0', '#FFE0B5', '#FFE4A3', '#FFCBA4',
+        /* 黄绿系 */ '#FFF0A8', '#E6F7B8', '#C8EDD5', '#B7E8D4', '#C9F0E8', '#DFF5B5',
+        /* 蓝紫系 */ '#B8DCF0', '#C5D4F5', '#D4C4F5', '#E0C9F5', '#C9E0F5', '#B5C9F5',
+        /* 玫瑰焦糖 */ '#F5D0D0', '#F5E0C8', '#F0D8E8', '#E8E0F5', '#D8F0E0', '#F5F0D8'
     ];
 
     // 扩展后的默认激励语（25 条）
