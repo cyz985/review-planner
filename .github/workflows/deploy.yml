@@ -24,6 +24,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Cache-bust — inject commit SHA as version param
+        run: |
+          SHA=$(echo "${{ github.sha }}" | cut -c1-8)
+          sed -i "s|href=\"css/style.css\"|href=\"css/style.css?v=${SHA}\"|g" index.html
+          sed -i "s|src=\"js/store.js\"|src=\"js/store.js?v=${SHA}\"|g" index.html
+          sed -i "s|src=\"js/planner.js\"|src=\"js/planner.js?v=${SHA}\"|g" index.html
+          sed -i "s|src=\"js/app.js\"|src=\"js/app.js?v=${SHA}\"|g" index.html
+          echo "Version: $SHA"
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
