@@ -92,6 +92,7 @@
             calNext: getEl('calNext'),
             calTitle: getEl('calTitle'),
             calendarGrid: getEl('calendarGrid'),
+            btnTodayCheckin: getEl('btnTodayCheckin'),
             btnAddTask: getEl('btnAddTask'),
             btnSaveTask: getEl('btnSaveTask'),
             btnCancelTask: getEl('btnCancelTask'),
@@ -285,6 +286,16 @@
             const dateKey = cell.dataset.key;
             // 点击 → 弹便签（项目级）
             openNoteModal('project', dateKey, null);
+        });
+        // 快捷打卡今天
+        DOM.btnTodayCheckin.addEventListener('click', () => {
+            const now = new Date();
+            const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            // 先切换到当月
+            state.calYear = now.getFullYear();
+            state.calMonth = now.getMonth();
+            renderCalendar();
+            openNoteModal('project', key, null);
         });
 
         // 子任务表单

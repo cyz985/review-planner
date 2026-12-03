@@ -453,15 +453,63 @@ input, select, textarea { font-family: inherit; font-size: inherit; color: inher
 }
 .info-item { display: flex; flex-direction: column; gap: 5px; }
 .info-item label { font-size: 0.82rem; color: var(--color-text-secondary); font-weight: 500; }
+/* 基本信息卡片：减轻边框，去掉硬线条 */
+.info-card {
+    border: none;
+    box-shadow: 0 2px 12px rgba(180, 160, 140, 0.08);
+    padding: 18px 22px 14px;
+}
+.info-card .card-header { margin-bottom: 10px; }
 .info-item input {
-    padding: 9px 12px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+    border: 1px solid #E8DED2;
+    border-radius: 10px;
     background: #FFFAF5;
     outline: none;
-    transition: border-color 0.2s;
+    transition: border-color 0.2s, box-shadow 0.2s;
 }
-.info-item input:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--color-primary-light); }
+.info-item input:focus {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px rgba(244, 167, 185, 0.2);
+}
+
+/* 日历区域：交互提示 + 更明显的 hover */
+.calendar-card { position: relative; }
+.cal-hint-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    padding: 8px 14px;
+    background: linear-gradient(135deg, #FFF5F8, #FFF0E8);
+    border-radius: 12px;
+    font-size: 0.82rem;
+    color: #A87080;
+}
+.cal-hint-text { display: flex; align-items: center; gap: 6px; }
+.btn-today-checkin {
+    padding: 5px 14px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #F4A7B9, #E893A8);
+    color: #fff;
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(244, 167, 185, 0.35);
+    transition: transform 0.15s, box-shadow 0.15s;
+}
+.btn-today-checkin:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(244, 167, 185, 0.45);
+}
+
+/* 日历格子更明显可点击 */
+.cal-day:not(.cal-empty) { cursor: pointer; transition: background 0.15s, transform 0.15s; }
+.cal-day:hover:not(.cal-empty) {
+    background: var(--color-primary-light);
+    transform: scale(1.06);
+}
 
 .stats-row {
     display: grid;
