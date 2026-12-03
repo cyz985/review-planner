@@ -96,41 +96,106 @@ input, select, textarea { font-family: inherit; font-size: inherit; color: inher
     inset: 0;
     pointer-events: none;
 }
-/* 漂浮糖果气泡 */
+/* 漂浮糖果气泡（夸张版） */
 .home-bubble {
     position: absolute;
     border-radius: 50%;
-    opacity: 0.75;
-    filter: blur(0.5px);
+    opacity: 0.82;
+    filter: blur(0.3px);
     animation: floatBubble linear infinite;
+    box-shadow: 0 6px 20px rgba(180, 140, 160, 0.18), inset -6px -6px 14px rgba(255, 255, 255, 0.6), inset 4px 4px 10px rgba(255, 255, 255, 0.45);
+}
+.home-bubble::after {
+    content: '';
+    position: absolute;
+    top: 14%; left: 18%;
+    width: 22%; height: 14%;
+    background: rgba(255, 255, 255, 0.75);
+    border-radius: 50%;
+    filter: blur(1px);
 }
 @keyframes floatBubble {
     0%   { transform: translateY(0) translateX(0) scale(1); }
-    50%  { transform: translateY(-24px) translateX(12px) scale(1.08); }
+    25%  { transform: translateY(-18px) translateX(8px) scale(1.05); }
+    50%  { transform: translateY(-32px) translateX(-6px) scale(1.1); }
+    75%  { transform: translateY(-14px) translateX(4px) scale(1.03); }
     100% { transform: translateY(0) translateX(0) scale(1); }
 }
-/* 呼吸光晕 */
+
+/* 糖块碎屑 */
+.home-chip {
+    position: absolute;
+    border-radius: 3px;
+    opacity: 0.7;
+    animation: chipFloat ease-in-out infinite;
+    transform: rotate(0deg);
+}
+@keyframes chipFloat {
+    0%, 100% { transform: translateY(0) rotate(var(--rot-start, 0deg)); }
+    50%      { transform: translateY(-20px) rotate(calc(var(--rot-start, 0deg) + 40deg)); }
+}
+
+/* 螺旋糖棒 */
+.home-swirl {
+    position: absolute;
+    width: 50px; height: 50px;
+    border-radius: 50%;
+    opacity: 0.55;
+    animation: swirlSpin 18s linear infinite;
+}
+@keyframes swirlSpin {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
+}
+
+/* 呼吸光晕（夸张版） */
 .home-pulse {
     position: absolute;
     border-radius: 50%;
-    opacity: 0.25;
+    opacity: 0.32;
+    filter: blur(14px);
     animation: homePulse ease-in-out infinite;
 }
 @keyframes homePulse {
-    0%, 100% { transform: scale(1); opacity: 0.22; }
-    50%      { transform: scale(1.25); opacity: 0.42; }
+    0%, 100% { transform: scale(1); opacity: 0.28; }
+    50%      { transform: scale(1.3); opacity: 0.5; }
 }
-/* 飘落小星星 */
+
+/* 糖果爆炸粒子 */
+.home-particle {
+    position: absolute;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    opacity: 0.75;
+    animation: particleDrift linear infinite;
+}
+@keyframes particleDrift {
+    0%   { transform: translate(0, 0) scale(1); opacity: 0; }
+    10%  { opacity: 0.8; }
+    100% { transform: translate(var(--px, 30px), var(--py, -40px)) scale(0.2); opacity: 0; }
+}
+
+/* 飘落小星星（更多更闪） */
 .home-sparkle {
     position: absolute;
-    color: rgba(255, 193, 124, 0.55);
-    font-size: 14px;
     animation: sparkleFall linear infinite;
+}
+.home-sparkle.s-char {
+    color: rgba(255, 193, 124, 0.7);
+    font-size: 16px;
+}
+.home-sparkle.s-dot {
+    width: 4px; height: 4px;
+    border-radius: 50%;
+}
+.home-sparkle.s-heart {
+    color: rgba(244, 140, 170, 0.55);
+    font-size: 13px;
 }
 @keyframes sparkleFall {
     0%   { transform: translateY(-20px) rotate(0deg); opacity: 0; }
-    10%  { opacity: 0.8; }
-    90%  { opacity: 0.8; }
+    8%   { opacity: 0.9; }
+    92%  { opacity: 0.9; }
     100% { transform: translateY(100vh) rotate(360deg); opacity: 0; }
 }
 
@@ -178,21 +243,39 @@ input, select, textarea { font-family: inherit; font-size: inherit; color: inher
 .home-title-wrap { margin-bottom: 32px; }
 .home-title {
     font-family: var(--font-kai);
-    font-size: clamp(2.4rem, 6vw, 4.2rem);
-    font-weight: 700;
-    background: linear-gradient(120deg, #F4A7B9 0%, #E08FA4 40%, #B99BD6 100%);
+    font-size: clamp(2.6rem, 7vw, 4.6rem);
+    font-weight: 900;
+    background: linear-gradient(135deg,
+        #F4A7B9 0%,
+        #FFC9D9 18%,
+        #B99BD6 45%,
+        #8BB8E8 70%,
+        #7EC895 95%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
     animation: titlePop 1s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-    text-shadow: 0 2px 20px rgba(244, 167, 185, 0.18);
+    position: relative;
+    filter: drop-shadow(0 6px 14px rgba(244, 167, 185, 0.35));
+}
+/* 标题下方糖纸飞溅装饰 */
+.home-title::before {
+    content: '✦ ⋆ ✧';
+    position: absolute;
+    left: 50%;
+    bottom: -22px;
+    transform: translateX(-50%);
+    font-size: 18px;
+    color: #E08FA4;
+    letter-spacing: 10px;
+    opacity: 0.7;
 }
 .home-sub {
-    font-size: 0.95rem;
+    font-size: 0.92rem;
     color: var(--color-text-secondary);
-    letter-spacing: 0.35em;
-    margin-top: 10px;
+    letter-spacing: 0.45em;
+    margin-top: 30px;
     animation: titlePop 1s cubic-bezier(0.34, 1.56, 0.64, 1) 0.2s both;
 }
 @keyframes titlePop {

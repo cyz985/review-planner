@@ -440,20 +440,96 @@
             p.style.animationDelay = (Math.random() * 3) + 's';
             DOM.homeBg.appendChild(p);
         }
-        // 3. 飘落星点
-        for (let i = 0; i < 14; i++) {
+        // 3. 飘落星点（混合三种：星号 / 小圆点 / 小心）
+        const sparkleKinds = [
+            { cls: 's-char',  text: '✦' },
+            { cls: 's-char',  text: '⋆' },
+            { cls: 's-dot',   text: '' },
+            { cls: 's-dot',   text: '' },
+            { cls: 's-heart', text: '❤' },
+        ];
+        for (let i = 0; i < 26; i++) {
             const s = document.createElement('div');
-            s.className = 'home-sparkle';
-            s.textContent = '✦';
+            const kind = sparkleKinds[Math.floor(Math.random() * sparkleKinds.length)];
+            s.className = 'home-sparkle ' + kind.cls;
+            s.textContent = kind.text;
+            if (kind.cls === 's-dot') {
+                s.style.background = colors[Math.floor(Math.random() * colors.length)];
+            }
             s.style.left = (Math.random() * 100) + '%';
             s.style.top = '-20px';
-            s.style.animationDuration = (7 + Math.random() * 8) + 's';
-            s.style.animationDelay = (Math.random() * 8) + 's';
-            s.style.fontSize = (10 + Math.random() * 10) + 'px';
+            s.style.animationDuration = (6 + Math.random() * 10) + 's';
+            s.style.animationDelay = (Math.random() * 10) + 's';
+            if (kind.cls === 's-char') {
+                s.style.fontSize = (10 + Math.random() * 14) + 'px';
+                s.style.color = colors[Math.floor(Math.random() * colors.length)];
+            } else if (kind.cls === 's-heart') {
+                s.style.fontSize = (12 + Math.random() * 12) + 'px';
+            } else {
+                const dotSize = 3 + Math.random() * 5;
+                s.style.width = dotSize + 'px';
+                s.style.height = dotSize + 'px';
+            }
             DOM.homeBg.appendChild(s);
         }
 
-        // 4. 激励语散布
+        // 4. 糖块碎屑（小方块，随机糖果色 + 随机旋转起始）
+        for (let i = 0; i < 26; i++) {
+            const c = document.createElement('div');
+            c.className = 'home-chip';
+            const size = 8 + Math.random() * 14;
+            c.style.width = size + 'px';
+            c.style.height = size + 'px';
+            c.style.left = (Math.random() * 100) + '%';
+            c.style.top = (Math.random() * 100) + '%';
+            c.style.background = colors[Math.floor(Math.random() * colors.length)];
+            c.style.animationDuration = (3 + Math.random() * 3) + 's';
+            c.style.animationDelay = (Math.random() * 3) + 's';
+            c.style.setProperty('--rot-start', (Math.random() * 360) + 'deg');
+            DOM.homeBg.appendChild(c);
+        }
+
+        // 5. 螺旋糖棒（conic-gradient 旋转）
+        for (let i = 0; i < 7; i++) {
+            const w = document.createElement('div');
+            w.className = 'home-swirl';
+            const size = 40 + Math.random() * 40;
+            const c1 = colors[Math.floor(Math.random() * colors.length)];
+            let c2 = colors[Math.floor(Math.random() * colors.length)];
+            while (c2 === c1) c2 = colors[Math.floor(Math.random() * colors.length)];
+            w.style.width = size + 'px';
+            w.style.height = size + 'px';
+            w.style.left = (Math.random() * 95) + '%';
+            w.style.top = (Math.random() * 90) + '%';
+            w.style.background = `conic-gradient(${c1}, ${c2}, ${c1}, ${c2}, ${c1})`;
+            w.style.animationDuration = (14 + Math.random() * 14) + 's';
+            w.style.animationDelay = (Math.random() * 6) + 's';
+            DOM.homeBg.appendChild(w);
+        }
+
+        // 6. 糖果爆炸粒子（从随机中心向四周炸开，渐隐）
+        for (let i = 0; i < 40; i++) {
+            const p = document.createElement('div');
+            p.className = 'home-particle';
+            const size = 4 + Math.random() * 8;
+            p.style.width = size + 'px';
+            p.style.height = size + 'px';
+            // 随机中心点，再加随机方向
+            const cx = Math.random() * 100;
+            const cy = Math.random() * 100;
+            p.style.left = cx + '%';
+            p.style.top = cy + '%';
+            p.style.background = colors[Math.floor(Math.random() * colors.length)];
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 40 + Math.random() * 180;
+            p.style.setProperty('--px', Math.cos(angle) * dist + 'px');
+            p.style.setProperty('--py', Math.sin(angle) * dist + 'px');
+            p.style.animationDuration = (2.5 + Math.random() * 3) + 's';
+            p.style.animationDelay = (Math.random() * 5) + 's';
+            DOM.homeBg.appendChild(p);
+        }
+
+        // 7. 激励语散布
         const quotes = Store.getInspirations();
         // 随机抽取 6-9 条
         const count = Math.min(quotes.length, 6 + Math.floor(Math.random() * 4));
