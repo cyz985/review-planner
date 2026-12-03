@@ -710,6 +710,7 @@
         const today = Store.todayStr();
         const todayTs = new Date(today + 'T00:00:00').getTime();
         const list = Store.getProjectTodos();
+        console.log('[DEBUG renderTodoList] list=', list.length, 'items, DOM.todoList=', !!DOM.todoList);
 
         // 统计
         const openCount = list.filter(t => !t.done).length;
