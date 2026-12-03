@@ -33,9 +33,11 @@
             let tries = 0;
             const check = () => {
                 tries++;
-                if (window.Supabase && window.Supabase.createClient) {
+                // UMD 全局变量名：supabase（小写）
+                const lib = window.supabase || window.Supabase;
+                if (lib && lib.createClient) {
                     try {
-                        client = window.Supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+                        client = lib.createClient(SUPABASE_URL, SUPABASE_KEY, {
                             auth: { persistSession: false }
                         });
                         resolve(client);
