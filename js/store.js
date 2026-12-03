@@ -209,51 +209,40 @@ const Store = (function () {
 
     /** 启动时从 Supabase 拉全量数据，与 localStorage 合并 */
     async function bootstrap() {
-        // 1. 先本地 load（同步，给 UI 立即渲染）
-        const localData = load();
-        _data = localData;
-
-        // 2. 尝试远程
-        if (!window.SB || !window.SB.SYNC_ENABLED) return { source: 'local', data: localData };
-        try {
+        // 先尝试远程（最多 3s）
+        const SB_OK = window.SB && window.SB.SYNC_ENABLED;
+        if (SB_OK) {
             const sbReady = await Promise.race([
                 window.SB.init().then(() => true).catch(() => false),
                 new Promise(r => setTimeout(() => r(false), 3000))
             ]);
-            if (!sbReady) return { source: 'local_timeout', data: localData };
-
-            const { projects: remote, error } = await window.SB.fetchAllProjects();
-            if (error) {
-                console.warn('Supabase fetch fail:', error.message);
-                return { source: 'local', data: localData };
-            }
-
-            if (remote.length === 0) {
-                // 远程空：把本地推上去
-                if (localData.projects.length > 0) {
-                    await window.SB.pushAll(localData.projects);
+            if (sbReady) {
+                const { projects: remote, error } = await window.SB.fetchAllProjects();
+                if (!error && remote.length > 0) {
+                    // ✅ 远程有数据 → 多人共享！用远程覆盖本地
+                    const remoteData = {
+                        projects: remote,
+                        currentProjectId: (remote[0] && remote[0].id) || null,
+                        inspirations: DEFAULT_INSPIRATIONS.slice()
+                    };
+                    patchProjectColors(remoteData.projects);
+                    remoteData.projects.forEach(p => { if (!Array.isArray(p.todos)) p.todos = []; });
+                    _data = remoteData;
+                    save(remoteData);
+                    return { source: 'remote' };
                 }
-                return { source: 'local_pushed', data: localData };
             }
-
-            // 3. 远程有数据 → 用远程覆盖本地（多人共享同一份）
-            const remoteData = {
-                projects: remote,
-                currentProjectId: localData.currentProjectId || (remote[0] && remote[0].id) || null,
-                inspirations: localData.inspirations || DEFAULT_INSPIRATIONS.slice()
-            };
-            // 字段补齐
-            patchProjectColors(remoteData.projects);
-            remoteData.projects.forEach(p => {
-                if (!Array.isArray(p.todos)) p.todos = [];
-            });
-            _data = remoteData;
-            save(remoteData);
-            return { source: 'remote', data: remoteData };
-        } catch (e) {
-            console.warn('Supabase bootstrap error:', e.message);
-            return { source: 'local', data: localData };
         }
+
+        // 远程不可用 → 走纯本地
+        const localData = load();
+        _data = localData;
+
+        // 远程空但本地有数据 → 推上去
+        if (SB_OK) {
+            try { await window.SB.pushAll(localData.projects); } catch (e) {}
+        }
+        return { source: 'local' };
     }
 
     let _data = null;
