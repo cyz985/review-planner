@@ -1,0 +1,20 @@
+{
+  "name": "任务粉碎机",
+  "short_name": "任务粉碎机",
+  "description": "复习进度规划 · 每日待办 · 云端同步",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFF5F7",
+  "theme_color": "#F4A7B9",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
