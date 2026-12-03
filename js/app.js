@@ -447,23 +447,21 @@
             return last[0] + Math.random() * (last[1] - last[0]);
         }
 
-        // 1. 漂浮糖果气泡 —— 3×4 网格，避开中心标题区，颜色避开粉橙
+        // 1. 漂浮糖果气泡 —— 5×5 更密网格，避开中心标题区，颜色粉嫩一点点
         // 标题大约在视口 top 42%-58%, left 30%-70%，跳过这块并留 float 安全余量
         const BUBBLE_SAFE_LEFT = 25, BUBBLE_SAFE_RIGHT = 75;
         const BUBBLE_SAFE_TOP = 35, BUBBLE_SAFE_BOTTOM = 65;
-        // 气泡专用色池：去掉粉/橙/玫瑰焦糖，只用黄+绿+蓝+紫
-        const bubbleColors = colors.filter(c =>
-            !/F4A7B9|FFC9D9|FFD6C0|F5C6E0|FFE0B5|FFE4A3|FFCBA4|F5D0D0|F5E0C8|F0D8E8|F5F0D8/i.test(c)
-        );
-        const bubblePositions = [...gridJitter(3, 4, 14)].filter(p =>
+        // 气泡专用色池：只去掉最深的标题粉 F4A7B9，浅粉/玫瑰/蓝绿黄全部保留
+        const bubbleColors = colors.filter(c => !/F4A7B9/i.test(c));
+        const bubblePositions = [...gridJitter(5, 5, 14)].filter(p =>
             !(p.left > BUBBLE_SAFE_LEFT && p.left < BUBBLE_SAFE_RIGHT &&
               p.top  > BUBBLE_SAFE_TOP  && p.top  < BUBBLE_SAFE_BOTTOM)
         );
         for (let i = 0; i < bubblePositions.length; i++) {
             const b = document.createElement('div');
             b.className = 'home-bubble';
-            // 尺寸权重：20%很小(25-45) / 50%中等(50-90) / 20%偏大(95-130) / 10%超大(140-200)
-            const size = weightedSize([[25, 45, 2], [50, 90, 5], [95, 130, 2], [140, 200, 1]]);
+            // 尺寸权重：25%很小(20-40) / 45%中等(45-80) / 20%偏大(85-120) / 10%超大(130-180)
+            const size = weightedSize([[20, 40, 3], [45, 80, 5], [85, 120, 2], [130, 180, 1]]);
             b.style.width = size + 'px';
             b.style.height = size + 'px';
             b.style.left = bubblePositions[i].left + '%';
