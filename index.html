@@ -164,22 +164,19 @@
                 <div class="note-board hidden" id="projectNoteBoard"></div>
             </section>
 
-            <!-- 每日待办（替换原子任务看板） -->
+            <!-- 项目总待办（每条一个目标日期） -->
             <section class="card todo-card">
                 <div class="card-header">
-                    <h2 class="card-title">每日待办</h2>
-                    <div class="todo-date-switch">
-                        <button class="btn-ghost-xs" id="btnTodoPrevDay">‹</button>
-                        <span class="todo-date" id="todoDateLabel">--</span>
-                        <button class="btn-ghost-xs" id="btnTodoNextDay">›</button>
-                        <button class="btn-ghost-xs" id="btnTodoToday">今天</button>
-                    </div>
+                    <h2 class="card-title">项目待办</h2>
+                    <span class="todo-stats" id="todoStats">0 条</span>
                 </div>
                 <div class="todo-list" id="todoList">
-                    <div class="todo-empty">今天还没有待办，下面输入框加一条吧～</div>
+                    <div class="todo-empty">还没有待办，下面加一条吧～</div>
                 </div>
                 <div class="todo-input-row">
-                    <input type="text" id="todoInput" placeholder="＋ 今天要做什么？按回车添加">
+                    <input type="text" id="todoInput" placeholder="＋ 添加一个待办事项">
+                    <input type="date" id="todoDue" title="目标日期（可选）">
+                    <button class="btn btn-primary" id="btnTodoAdd">添加</button>
                 </div>
             </section>
 

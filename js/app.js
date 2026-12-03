@@ -10,8 +10,7 @@
     const state = {
         view: 'home',          // home | projects | detail
         projectId: null,
-        calYear: 0, calMonth: 0,
-        todoDate: Store.todayStr()  // 当前待办查看的日期
+        calYear: 0, calMonth: 0
     };
 
     let toastTimer = null;
@@ -91,13 +90,12 @@
             calTitle: getEl('calTitle'),
             calendarGrid: getEl('calendarGrid'),
             btnTodayCheckin: getEl('btnTodayCheckin'),
-            // 每日待办
-            btnTodoPrevDay: getEl('btnTodoPrevDay'),
-            btnTodoNextDay: getEl('btnTodoNextDay'),
-            btnTodoToday: getEl('btnTodoToday'),
-            todoDateLabel: getEl('todoDateLabel'),
+            // 项目总待办
             todoList: getEl('todoList'),
             todoInput: getEl('todoInput'),
+            todoDue: getEl('todoDue'),
+            btnTodoAdd: getEl('btnTodoAdd'),
+            todoStats: getEl('todoStats'),
             btnExportText: getEl('btnExportText'),
             btnResetProject: getEl('btnResetProject'),
             btnClearAll: getEl('btnClearAll'),
@@ -277,38 +275,28 @@
             openNoteModal('project', key, null);
         });
 
-        // 每日待办
-        function shiftTodoDay(delta) {
-            const [y, m, d] = state.todoDate.split('-').map(Number);
-            const dt = new Date(y, m - 1, d);
-            dt.setDate(dt.getDate() + delta);
-            state.todoDate = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+        // 项目总待办
+        function handleAddTodo() {
+            const val = DOM.todoInput.value.trim();
+            if (!val) { DOM.todoInput.focus(); return; }
+            Store.addProjectTodo(val, DOM.todoDue.value);
+            DOM.todoInput.value = '';
+            DOM.todoDue.value = '';
             renderTodoList();
         }
-        DOM.btnTodoPrevDay.addEventListener('click', () => shiftTodoDay(-1));
-        DOM.btnTodoNextDay.addEventListener('click', () => shiftTodoDay(1));
-        DOM.btnTodoToday.addEventListener('click', () => {
-            state.todoDate = Store.todayStr();
-            renderTodoList();
-        });
+        DOM.btnTodoAdd.addEventListener('click', handleAddTodo);
         DOM.todoInput.addEventListener('keydown', e => {
-            if (e.key === 'Enter') {
-                const val = DOM.todoInput.value.trim();
-                if (!val) return;
-                Store.addProjectTodo(state.todoDate, val);
-                DOM.todoInput.value = '';
-                renderTodoList();
-            }
+            if (e.key === 'Enter') handleAddTodo();
         });
         DOM.todoList.addEventListener('click', e => {
             const item = e.target.closest('.todo-item');
             if (!item) return;
             const id = item.dataset.id;
             if (e.target.classList.contains('todo-check')) {
-                Store.toggleProjectTodo(state.todoDate, id);
+                Store.toggleProjectTodo(id);
                 renderTodoList();
             } else if (e.target.classList.contains('todo-del')) {
-                Store.deleteProjectTodo(state.todoDate, id);
+                Store.deleteProjectTodo(id);
                 renderTodoList();
             }
         });
@@ -675,7 +663,6 @@
         DOM.inputExamName.value = p.examName || '';
         DOM.inputDeadline.value = p.deadline || '';
         DOM.inputDailyHours.value = p.dailyHours || 2;
-        state.todoDate = Store.todayStr(); // 每次进详情重置待办日期为今天
 
         renderStats();
         renderProgress();
@@ -691,26 +678,54 @@
         renderTodoList();
     }
 
-    // ===== 每日待办渲染 =====
+    // ===== 项目总待办渲染 =====
     function renderTodoList() {
         const today = Store.todayStr();
-        const label = state.todoDate === today
-            ? '今天 · ' + state.todoDate.slice(5)
-            : state.todoDate.slice(5) + ' 日';
-        DOM.todoDateLabel.textContent = label;
+        const todayTs = new Date(today + 'T00:00:00').getTime();
+        const list = Store.getProjectTodos();
 
-        const list = Store.getProjectTodos(state.todoDate);
+        // 统计
+        const openCount = list.filter(t => !t.done).length;
+        DOM.todoStats.textContent = list.length
+            ? `${openCount} 待办 · ${list.length - openCount} 完成`
+            : '0 条';
+
         if (!list.length) {
-            DOM.todoList.innerHTML = `<div class="todo-empty">${state.todoDate === today ? '今天还没有待办，下面加一条吧～' : '这一天还没有待办'}</div>`;
+            DOM.todoList.innerHTML = '<div class="todo-empty">还没有待办，下面加一条吧～</div>';
             return;
         }
-        DOM.todoList.innerHTML = list.map(item => `
-            <div class="todo-item ${item.done ? 'done' : ''}" data-id="${item.id}">
-                <div class="todo-check"></div>
-                <span class="todo-text">${escapeHTML(item.text)}</span>
-                <button class="todo-del" title="删除">×</button>
-            </div>
-        `).join('');
+
+        // 排序：未完成优先 → 有 due 的按 due 近→远 → 无 due → 已完成
+        list.sort((a, b) => {
+            if (a.done !== b.done) return a.done ? 1 : -1;
+            if (a.due && b.due) return a.due.localeCompare(b.due);
+            if (a.due) return -1;
+            if (b.due) return 1;
+            return 0;
+        });
+
+        DOM.todoList.innerHTML = list.map(item => {
+            let dueHtml = '';
+            if (item.due) {
+                const dueTs = new Date(item.due + 'T00:00:00').getTime();
+                const diffDays = Math.round((dueTs - todayTs) / 86400000);
+                let cls = 'due-normal';
+                let label = item.due.slice(5);   // MM-DD
+                if (diffDays < 0) { cls = 'due-overdue'; label = `过期${-diffDays}天`; }
+                else if (diffDays === 0) { cls = 'due-today'; label = '今天'; }
+                else if (diffDays <= 3) { cls = 'due-soon'; label = `${diffDays}天后`; }
+                else if (diffDays <= 7) { cls = 'due-soon'; label = item.due.slice(5) + '(' + diffDays + '天)'; }
+                dueHtml = `<span class="todo-due ${cls}">${label}</span>`;
+            }
+            return `
+                <div class="todo-item ${item.done ? 'done' : ''}" data-id="${item.id}">
+                    <div class="todo-check"></div>
+                    <span class="todo-text" title="${escapeHTML(item.text)}">${escapeHTML(item.text)}</span>
+                    ${dueHtml}
+                    <button class="todo-del" title="删除">×</button>
+                </div>
+            `;
+        }).join('');
     }
 
     function renderStats() {

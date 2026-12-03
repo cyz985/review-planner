@@ -71,7 +71,7 @@ const Store = (function () {
             colorIndex: 0,
             tasks: [],
             notes: {},          // 项目级每日便签 { 'YYYY-MM-DD': text }
-            dailyTodos: {},      // 项目级每日待办 { 'YYYY-MM-DD': [{ id, text, done }] }
+            todos: [],          // 项目总待办 [{ id, text, due: 'YYYY-MM-DD'|'', done: bool }]
             createdAt: Date.now()
         };
     }
@@ -96,6 +96,7 @@ const Store = (function () {
         projects.forEach((p, idx) => {
             if (typeof p.colorIndex !== 'number') p.colorIndex = idx % CANDY_COLORS.length;
             if (!p.notes) p.notes = {};
+            if (!Array.isArray(p.todos)) p.todos = [];
         });
     }
 
@@ -381,35 +382,31 @@ const Store = (function () {
     function getCandyColor(colorIndex) { return CANDY_COLORS[colorIndex % CANDY_COLORS.length]; }
     function getCandyColors() { return CANDY_COLORS.slice(); }
 
-    // ====== 每日待办：项目级 ======
-    function getProjectTodos(dateStr) {
+    // ====== 项目总待办（每条一个目标日期） ======
+    function getProjectTodos() {
         const p = getCurrentProject(); if (!p) return [];
-        return (p.dailyTodos && p.dailyTodos[dateStr]) || [];
+        return (p.todos || []).slice();
     }
-    function addProjectTodo(dateStr, text) {
+    function addProjectTodo(text, due) {
         if (!text || !text.trim()) return;
         const p = getCurrentProject(); if (!p) return;
-        if (!p.dailyTodos) p.dailyTodos = {};
-        if (!p.dailyTodos[dateStr]) p.dailyTodos[dateStr] = [];
-        p.dailyTodos[dateStr].push({
+        if (!p.todos) p.todos = [];
+        p.todos.push({
             id: 'td_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-            text: text.trim(), done: false
+            text: text.trim(),
+            due: due || '',       // 'YYYY-MM-DD' 或空字符串
+            done: false
         });
         save(ensureLoaded());
     }
-    function toggleProjectTodo(dateStr, todoId) {
+    function toggleProjectTodo(todoId) {
         const p = getCurrentProject(); if (!p) return;
-        const list = p.dailyTodos && p.dailyTodos[dateStr];
-        if (!list) return;
-        const item = list.find(x => x.id === todoId);
+        const item = p.todos && p.todos.find(x => x.id === todoId);
         if (item) { item.done = !item.done; save(ensureLoaded()); }
     }
-    function deleteProjectTodo(dateStr, todoId) {
-        const p = getCurrentProject(); if (!p) return;
-        const list = p.dailyTodos && p.dailyTodos[dateStr];
-        if (!list) return;
-        p.dailyTodos[dateStr] = list.filter(x => x.id !== todoId);
-        if (p.dailyTodos[dateStr].length === 0) delete p.dailyTodos[dateStr];
+    function deleteProjectTodo(todoId) {
+        const p = getCurrentProject(); if (!p || !p.todos) return;
+        p.todos = p.todos.filter(x => x.id !== todoId);
         save(ensureLoaded());
     }
 
