@@ -412,76 +412,108 @@
 
         const colors = Store.getCandyColors();
 
-        // 1. 漂浮糖果气泡
-        for (let i = 0; i < 10; i++) {
+        /* ---------- 辅助：网格均匀分布 + 微抖动 ---------- */
+        function* gridJitter(rows, cols, jitterPct = 12) {
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const baseX = ((c + 0.5) / cols) * 100;
+                    const baseY = ((r + 0.5) / rows) * 100;
+                    const jx = (Math.random() - 0.5) * 2 * jitterPct;
+                    const jy = (Math.random() - 0.5) * 2 * jitterPct;
+                    yield { left: Math.max(2, Math.min(98, baseX + jx)),
+                            top:  Math.max(2, Math.min(98, baseY + jy)) };
+                }
+            }
+        }
+        /* 辅助：分段权重随机（返回 min~max 之间的值，按权重分布） */
+        function weightedSize(ranges /* [[min,max,weight],...] */) {
+            const total = ranges.reduce((s, r) => s + r[2], 0);
+            let r = Math.random() * total;
+            for (const [mn, mx, w] of ranges) {
+                if ((r -= w) <= 0) return mn + Math.random() * (mx - mn);
+            }
+            const last = ranges[ranges.length - 1];
+            return last[0] + Math.random() * (last[1] - last[0]);
+        }
+
+        // 1. 漂浮糖果气泡 —— 3×4 网格，尺寸变化丰富
+        const bubblePositions = [...gridJitter(3, 4, 14)];
+        for (let i = 0; i < bubblePositions.length; i++) {
             const b = document.createElement('div');
             b.className = 'home-bubble';
-            const size = 30 + Math.random() * 100;
+            // 尺寸权重：20%很小(25-45) / 50%中等(50-90) / 20%偏大(95-130) / 10%超大(140-200)
+            const size = weightedSize([[25, 45, 2], [50, 90, 5], [95, 130, 2], [140, 200, 1]]);
             b.style.width = size + 'px';
             b.style.height = size + 'px';
-            b.style.left = (Math.random() * 100) + '%';
-            b.style.top = (Math.random() * 100) + '%';
+            b.style.left = bubblePositions[i].left + '%';
+            b.style.top = bubblePositions[i].top + '%';
             b.style.background = colors[Math.floor(Math.random() * colors.length)];
             b.style.animationDuration = (6 + Math.random() * 6) + 's';
             b.style.animationDelay = (Math.random() * 4) + 's';
             DOM.homeBg.appendChild(b);
         }
-        // 2. 呼吸光晕
-        for (let i = 0; i < 4; i++) {
+
+        // 2. 呼吸光晕 —— 2×2 网格，偏大的尺寸
+        const pulsePositions = [...gridJitter(2, 2, 18)];
+        for (let i = 0; i < pulsePositions.length; i++) {
             const p = document.createElement('div');
             p.className = 'home-pulse';
-            const size = 180 + Math.random() * 140;
+            const size = weightedSize([[150, 200, 3], [220, 280, 5], [300, 360, 2]]);
             p.style.width = size + 'px';
             p.style.height = size + 'px';
-            p.style.left = (Math.random() * 80) + '%';
-            p.style.top = (Math.random() * 80) + '%';
+            p.style.left = pulsePositions[i].left + '%';
+            p.style.top = pulsePositions[i].top + '%';
             p.style.background = colors[Math.floor(Math.random() * colors.length)];
             p.style.animationDuration = (5 + Math.random() * 4) + 's';
             p.style.animationDelay = (Math.random() * 3) + 's';
             DOM.homeBg.appendChild(p);
         }
-        // 3. 飘落星点（混合三种：星号 / 小圆点 / 小心）
+
+        // 3. 飘落星点 —— 5×6 网格起点（从屏幕顶部开始飘落，网格控制起始 x 均匀）
         const sparkleKinds = [
-            { cls: 's-char',  text: '✦' },
-            { cls: 's-char',  text: '⋆' },
-            { cls: 's-dot',   text: '' },
-            { cls: 's-dot',   text: '' },
-            { cls: 's-heart', text: '❤' },
+            { cls: 's-char',  text: '✦',   ranges: [[8, 10, 3], [11, 16, 5], [18, 24, 2]] },
+            { cls: 's-char',  text: '⋆',   ranges: [[8, 10, 3], [11, 16, 5], [18, 24, 2]] },
+            { cls: 's-dot',   text: '',    ranges: [[2, 3, 3], [4, 6, 5], [7, 9, 2]] },
+            { cls: 's-dot',   text: '',    ranges: [[2, 3, 3], [4, 6, 5], [7, 9, 2]] },
+            { cls: 's-heart', text: '❤',   ranges: [[10, 12, 3], [13, 18, 5], [20, 26, 2]] },
         ];
-        for (let i = 0; i < 26; i++) {
+        let si = 0;
+        const sparklePositions = [...gridJitter(5, 6, 8)];
+        for (let i = 0; i < sparklePositions.length; i++) {
             const s = document.createElement('div');
-            const kind = sparkleKinds[Math.floor(Math.random() * sparkleKinds.length)];
+            const kind = sparkleKinds[si++ % sparkleKinds.length];
             s.className = 'home-sparkle ' + kind.cls;
             s.textContent = kind.text;
             if (kind.cls === 's-dot') {
                 s.style.background = colors[Math.floor(Math.random() * colors.length)];
             }
-            s.style.left = (Math.random() * 100) + '%';
+            s.style.left = sparklePositions[i].left + '%';
             s.style.top = '-20px';
             s.style.animationDuration = (6 + Math.random() * 10) + 's';
             s.style.animationDelay = (Math.random() * 10) + 's';
-            if (kind.cls === 's-char') {
-                s.style.fontSize = (10 + Math.random() * 14) + 'px';
-                s.style.color = colors[Math.floor(Math.random() * colors.length)];
-            } else if (kind.cls === 's-heart') {
-                s.style.fontSize = (12 + Math.random() * 12) + 'px';
+            const sz = weightedSize(kind.ranges);
+            if (kind.cls === 's-char' || kind.cls === 's-heart') {
+                s.style.fontSize = sz + 'px';
+                s.style.color = kind.cls === 's-char'
+                    ? colors[Math.floor(Math.random() * colors.length)]
+                    : 'rgba(244, 140, 170, 0.55)';
             } else {
-                const dotSize = 3 + Math.random() * 5;
-                s.style.width = dotSize + 'px';
-                s.style.height = dotSize + 'px';
+                s.style.width = sz + 'px';
+                s.style.height = sz + 'px';
             }
             DOM.homeBg.appendChild(s);
         }
 
-        // 4. 糖块碎屑（小方块，随机糖果色 + 随机旋转起始）
-        for (let i = 0; i < 26; i++) {
+        // 4. 糖块碎屑 —— 5×6 网格 30 个点，尺寸更丰富
+        const chipPositions = [...gridJitter(5, 6, 15)];
+        for (let i = 0; i < chipPositions.length; i++) {
             const c = document.createElement('div');
             c.className = 'home-chip';
-            const size = 8 + Math.random() * 14;
+            const size = weightedSize([[6, 9, 3], [10, 16, 5], [18, 24, 2]]);
             c.style.width = size + 'px';
             c.style.height = size + 'px';
-            c.style.left = (Math.random() * 100) + '%';
-            c.style.top = (Math.random() * 100) + '%';
+            c.style.left = chipPositions[i].left + '%';
+            c.style.top = chipPositions[i].top + '%';
             c.style.background = colors[Math.floor(Math.random() * colors.length)];
             c.style.animationDuration = (3 + Math.random() * 3) + 's';
             c.style.animationDelay = (Math.random() * 3) + 's';
@@ -489,45 +521,47 @@
             DOM.homeBg.appendChild(c);
         }
 
-        // 5. 螺旋糖棒（conic-gradient 旋转）
-        for (let i = 0; i < 7; i++) {
+        // 5. 螺旋糖棒 —— 2×3 网格 6 个点，大尺寸
+        const swirlPositions = [...gridJitter(2, 3, 18)];
+        for (let i = 0; i < swirlPositions.length; i++) {
             const w = document.createElement('div');
             w.className = 'home-swirl';
-            const size = 40 + Math.random() * 40;
+            const size = weightedSize([[45, 60, 3], [65, 85, 5], [90, 120, 2]]);
             const c1 = colors[Math.floor(Math.random() * colors.length)];
             let c2 = colors[Math.floor(Math.random() * colors.length)];
             while (c2 === c1) c2 = colors[Math.floor(Math.random() * colors.length)];
             w.style.width = size + 'px';
             w.style.height = size + 'px';
-            w.style.left = (Math.random() * 95) + '%';
-            w.style.top = (Math.random() * 90) + '%';
+            w.style.left = swirlPositions[i].left + '%';
+            w.style.top = swirlPositions[i].top + '%';
             w.style.background = `conic-gradient(${c1}, ${c2}, ${c1}, ${c2}, ${c1})`;
             w.style.animationDuration = (14 + Math.random() * 14) + 's';
             w.style.animationDelay = (Math.random() * 6) + 's';
             DOM.homeBg.appendChild(w);
         }
 
-        // 6. 糖果爆炸粒子（从随机中心向四周炸开，渐隐）
-        for (let i = 0; i < 40; i++) {
-            const p = document.createElement('div');
-            p.className = 'home-particle';
-            const size = 4 + Math.random() * 8;
-            p.style.width = size + 'px';
-            p.style.height = size + 'px';
-            // 随机中心点，再加随机方向
-            const cx = Math.random() * 100;
-            const cy = Math.random() * 100;
-            p.style.left = cx + '%';
-            p.style.top = cy + '%';
-            p.style.background = colors[Math.floor(Math.random() * colors.length)];
-            const angle = Math.random() * Math.PI * 2;
-            const dist = 40 + Math.random() * 180;
-            p.style.setProperty('--px', Math.cos(angle) * dist + 'px');
-            p.style.setProperty('--py', Math.sin(angle) * dist + 'px');
-            p.style.animationDuration = (2.5 + Math.random() * 3) + 's';
-            p.style.animationDelay = (Math.random() * 5) + 's';
-            DOM.homeBg.appendChild(p);
-        }
+        // 6. 糖果爆炸粒子 —— 以 3×3 网格点为"爆炸源"，每个源点炸出 5-6 颗粒子
+        const burstCenters = [...gridJitter(3, 3, 10)];
+        burstCenters.forEach(({ left, top }) => {
+            const burstCount = 5 + Math.floor(Math.random() * 3);
+            for (let k = 0; k < burstCount; k++) {
+                const p = document.createElement('div');
+                p.className = 'home-particle';
+                const size = weightedSize([[3, 5, 3], [6, 9, 5], [10, 14, 2]]);
+                p.style.width = size + 'px';
+                p.style.height = size + 'px';
+                p.style.left = left + '%';
+                p.style.top = top + '%';
+                p.style.background = colors[Math.floor(Math.random() * colors.length)];
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 40 + Math.random() * 120;
+                p.style.setProperty('--px', Math.cos(angle) * dist + 'px');
+                p.style.setProperty('--py', Math.sin(angle) * dist + 'px');
+                p.style.animationDuration = (2.5 + Math.random() * 3) + 's';
+                p.style.animationDelay = (Math.random() * 4) + 's';
+                DOM.homeBg.appendChild(p);
+            }
+        });
 
         // 7. 激励语散布
         const quotes = Store.getInspirations();
