@@ -7,207 +7,246 @@
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-    <div class="app">
-        <!-- 顶部标题栏 -->
-        <header class="app-header">
-            <div class="header-left">
-                <h1 class="app-title">复习进度规划</h1>
-            </div>
-            <div class="header-right">
-                <select id="projectSelect" class="project-select" title="切换项目"></select>
-                <button id="btnNewProject" class="btn btn-ghost" title="新建项目">＋ 新建</button>
-            </div>
-        </header>
+    <div class="app-root">
 
-        <!-- 基础信息面板 -->
-        <section class="card info-card">
-            <div class="card-header">
-                <h2 class="card-title">基本信息</h2>
-                <button id="btnDeleteProject" class="btn btn-danger-sm" title="删除当前项目">删除项目</button>
+        <!-- ============ 第一界面：首页 ============ -->
+        <section class="view view-home" data-view="home">
+            <!-- 动态背景装饰层 -->
+            <div class="home-bg" id="homeBg">
+                <!-- JS 动态生成 -->
             </div>
-            <div class="info-grid">
-                <div class="info-item">
-                    <label>考试/目标名称</label>
-                    <input type="text" id="inputExamName" placeholder="例如：考研英语一">
-                </div>
-                <div class="info-item">
-                    <label>截止日期</label>
-                    <input type="date" id="inputDeadline">
-                </div>
-                <div class="info-item">
-                    <label>每日可用时长（小时）</label>
-                    <input type="number" id="inputDailyHours" min="0.5" max="16" step="0.5" value="2">
-                </div>
-            </div>
-            <div class="stats-row">
-                <div class="stat-item">
-                    <span class="stat-label">剩余天数</span>
-                    <span class="stat-value" id="statDaysLeft">--</span>
-                </div>
-                <div class="stat-item">
-                    <span class="stat-label">剩余总时长</span>
-                    <span class="stat-value" id="statHoursLeft">--</span>
-                </div>
-                <div class="stat-item">
-                    <span class="stat-label">日均需学习</span>
-                    <span class="stat-value" id="statDailyNeed">--</span>
-                </div>
-                <div class="stat-item">
-                    <span class="stat-label">连续打卡</span>
-                    <span class="stat-value" id="statStreak">--</span>
-                </div>
-            </div>
-            <div id="warnBox" class="warn-box hidden"></div>
-        </section>
 
-        <!-- 顶部总览：环形进度 + 汇总 -->
-        <section class="card progress-card">
-            <div class="card-header">
-                <h2 class="card-title">总览</h2>
-            </div>
-            <div class="progress-overview">
-                <div class="ring-wrapper">
-                    <svg class="progress-ring" viewBox="0 0 120 120">
-                        <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
-                        <circle class="ring-fg" cx="60" cy="60" r="52" id="ringFg"></circle>
-                    </svg>
-                    <div class="ring-center">
-                        <span class="ring-percent" id="ringPercent">0%</span>
-                        <span class="ring-sub">整体完成率</span>
-                    </div>
+            <!-- 激励语散布层（JS 随机铺背景上） -->
+            <div class="home-quotes" id="homeQuotes"></div>
+
+            <!-- 主内容 -->
+            <div class="home-content">
+                <div class="home-title-wrap">
+                    <h1 class="home-title">复习进度规划</h1>
+                    <div class="home-sub">Study · Plan · Win</div>
                 </div>
-                <div class="progress-summary">
-                    <div class="summary-item">
-                        <span class="summary-label">已完成时长</span>
-                        <span class="summary-value" id="sumDone">0h</span>
+                <div class="home-actions">
+                    <button class="btn-home-primary" id="btnEnter">开始学习 →</button>
+                    <button class="btn-home-ghost" id="btnRefreshQuotes">换一批激励语</button>
+                    <button class="btn-home-ghost" id="btnManageQuotes">管理激励语</button>
+                </div>
+            </div>
+
+            <!-- 激励语管理弹窗 -->
+            <div class="modal hidden" id="quoteModal">
+                <div class="modal-content">
+                    <h3>管理激励语</h3>
+                    <div class="quote-edit-list" id="quoteEditList"></div>
+                    <div class="quote-edit-add">
+                        <input type="text" id="newQuoteInput" placeholder="添加新的激励语...">
+                        <button class="btn btn-primary" id="btnAddQuote">添加</button>
                     </div>
-                    <div class="summary-item">
-                        <span class="summary-label">剩余时长</span>
-                        <span class="summary-value" id="sumRemain">0h</span>
-                    </div>
-                    <div class="summary-item">
-                        <span class="summary-label">任务完成</span>
-                        <span class="summary-value" id="sumTask">0 / 0</span>
+                    <div class="modal-actions">
+                        <button class="btn btn-ghost" id="btnCloseQuoteModal">关闭</button>
                     </div>
                 </div>
             </div>
         </section>
 
-        <!-- 全局日历打卡 -->
-        <section class="card calendar-card">
-            <div class="card-header">
-                <h2 class="card-title">日历打卡</h2>
-                <div class="cal-nav">
-                    <button id="calPrev" class="btn btn-ghost-sm">‹</button>
-                    <span id="calTitle" class="cal-title">--</span>
-                    <button id="calNext" class="btn btn-ghost-sm">›</button>
+        <!-- ============ 第二界面：项目卡片 ============ -->
+        <section class="view view-projects hidden" data-view="projects">
+            <header class="app-header">
+                <div class="header-left">
+                    <h1 class="app-title">我的考试</h1>
                 </div>
+                <div class="header-right">
+                    <button class="btn btn-ghost" data-nav="home">← 回到首页</button>
+                    <button class="btn btn-primary" id="btnNewProjectCard">＋ 新建项目</button>
+                </div>
+            </header>
+
+            <!-- 项目卡片网格（非瀑布流，固定网格） -->
+            <div class="project-grid" id="projectGrid"></div>
+            <div class="empty-hint hidden" id="projectEmptyHint">
+                还没有考试项目哦，点击「新建项目」开始吧～
             </div>
-            <div class="calendar-grid" id="calendarGrid"></div>
-            <div class="cal-legend">
-                <span class="legend-item"><i class="dot dot-plan"></i>有安排</span>
-                <span class="legend-item"><i class="dot dot-done"></i>已打卡</span>
-                <span class="legend-item"><i class="dot dot-today"></i>今天</span>
-            </div>
+
+            <!-- 底部操作栏 -->
+            <footer class="app-footer">
+                <button class="btn btn-ghost" id="btnClearAllFromProjects">清空全部数据</button>
+            </footer>
         </section>
 
-        <!-- ============ 看板视图 ============ -->
-        <section class="card board-card" id="boardCard">
-            <div class="card-header">
-                <h2 class="card-title">任务看板</h2>
-                <button id="btnAddTask" class="btn btn-primary">＋ 添加任务</button>
-            </div>
-            <!-- 添加/编辑表单 -->
-            <div class="task-form hidden" id="taskForm">
-                <div class="form-row">
-                    <input type="text" id="taskName" placeholder="任务名称，如：背List 1-10">
+        <!-- ============ 第三界面：项目详情 ============ -->
+        <section class="view view-detail hidden" data-view="detail">
+            <header class="app-header">
+                <div class="header-left">
+                    <h1 class="app-title" id="detailTitle">项目详情</h1>
                 </div>
-                <div class="form-row">
-                    <input type="number" id="taskHours" placeholder="预估总时长（小时）" min="0.1" step="0.1">
-                    <select id="taskDifficulty">
-                        <option value="easy">简单</option>
-                        <option value="medium" selected>中等</option>
-                        <option value="hard">难点</option>
-                    </select>
+                <div class="header-right">
+                    <button class="btn btn-ghost" data-nav="projects">← 项目列表</button>
+                    <button class="btn btn-danger-sm" id="btnDeleteProjectFromDetail">删除此项目</button>
                 </div>
-                <div class="form-row">
-                    <textarea id="taskNote" placeholder="备注（可选）"></textarea>
+            </header>
+
+            <!-- 基础信息 -->
+            <section class="card info-card">
+                <div class="card-header">
+                    <h2 class="card-title">基本信息</h2>
+                    <button class="btn btn-ghost-sm" id="btnSaveProjectEdit">保存修改</button>
                 </div>
-                <div class="form-actions">
-                    <button id="btnSaveTask" class="btn btn-primary">保存</button>
-                    <button id="btnCancelTask" class="btn btn-ghost">取消</button>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <label>项目名称</label>
+                        <input type="text" id="inputProjectName">
+                    </div>
+                    <div class="info-item">
+                        <label>考试/目标名称</label>
+                        <input type="text" id="inputExamName">
+                    </div>
+                    <div class="info-item">
+                        <label>截止日期</label>
+                        <input type="date" id="inputDeadline">
+                    </div>
+                    <div class="info-item">
+                        <label>每日可用时长（小时）</label>
+                        <input type="number" id="inputDailyHours" min="0.5" max="16" step="0.5">
+                    </div>
                 </div>
-            </div>
-            <!-- 任务彩色卡片网格 -->
-            <div class="task-grid" id="taskGrid"></div>
-            <div class="empty-hint hidden" id="emptyHint">
-                还没有任务哦，点击上方「添加任务」开始吧～
-            </div>
+                <div class="stats-row">
+                    <div class="stat-item"><span class="stat-label">剩余天数</span><span class="stat-value" id="statDaysLeft">--</span></div>
+                    <div class="stat-item"><span class="stat-label">剩余总时长</span><span class="stat-value" id="statHoursLeft">--</span></div>
+                    <div class="stat-item"><span class="stat-label">日均需学习</span><span class="stat-value" id="statDailyNeed">--</span></div>
+                    <div class="stat-item"><span class="stat-label">连续打卡</span><span class="stat-value" id="statStreak">--</span></div>
+                </div>
+                <div id="warnBox" class="warn-box hidden"></div>
+            </section>
+
+            <!-- 总览环形进度 -->
+            <section class="card progress-card">
+                <div class="card-header"><h2 class="card-title">总览</h2></div>
+                <div class="progress-overview">
+                    <div class="ring-wrapper">
+                        <svg class="progress-ring" viewBox="0 0 120 120">
+                            <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
+                            <circle class="ring-fg" cx="60" cy="60" r="52" id="ringFg"></circle>
+                        </svg>
+                        <div class="ring-center">
+                            <span class="ring-percent" id="ringPercent">0%</span>
+                            <span class="ring-sub">整体完成率</span>
+                        </div>
+                    </div>
+                    <div class="progress-summary">
+                        <div class="summary-item"><span class="summary-label">已完成时长</span><span class="summary-value" id="sumDone">0h</span></div>
+                        <div class="summary-item"><span class="summary-label">剩余时长</span><span class="summary-value" id="sumRemain">0h</span></div>
+                        <div class="summary-item"><span class="summary-label">任务完成</span><span class="summary-value" id="sumTask">0 / 0</span></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 日历打卡（项目全局） -->
+            <section class="card calendar-card">
+                <div class="card-header">
+                    <h2 class="card-title">日历打卡</h2>
+                    <div class="cal-nav">
+                        <button class="btn btn-ghost-sm" id="calPrev">‹</button>
+                        <span class="cal-title" id="calTitle">--</span>
+                        <button class="btn btn-ghost-sm" id="calNext">›</button>
+                    </div>
+                </div>
+                <div class="calendar-grid" id="calendarGrid"></div>
+                <div class="cal-legend">
+                    <span class="legend-item"><i class="dot dot-plan"></i>有安排</span>
+                    <span class="legend-item"><i class="dot dot-done"></i>已打卡</span>
+                    <span class="legend-item"><i class="dot dot-today"></i>今天</span>
+                </div>
+            </section>
+
+            <!-- 子任务看板（点击进入任务专属详情） -->
+            <section class="card sub-task-card">
+                <div class="card-header">
+                    <h2 class="card-title">子任务</h2>
+                    <button class="btn btn-primary" id="btnAddTask">＋ 添加任务</button>
+                </div>
+                <div class="task-form hidden" id="taskForm">
+                    <div class="form-row">
+                        <input type="text" id="taskName" placeholder="任务名称，如：背List 1-10">
+                    </div>
+                    <div class="form-row">
+                        <input type="number" id="taskHours" placeholder="预估总时长（小时）" min="0.1" step="0.1">
+                        <select id="taskDifficulty">
+                            <option value="easy">简单</option>
+                            <option value="medium" selected>中等</option>
+                            <option value="hard">难点</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <textarea id="taskNote" placeholder="备注（可选）"></textarea>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn btn-primary" id="btnSaveTask">保存</button>
+                        <button class="btn btn-ghost" id="btnCancelTask">取消</button>
+                    </div>
+                </div>
+                <div class="task-grid" id="taskGrid"></div>
+                <div class="empty-hint hidden" id="emptyHint">还没有子任务哦，点击「添加任务」开始吧～</div>
+            </section>
+
+            <!-- 子任务专属详情面板 -->
+            <section class="card detail-card hidden" id="detailCard">
+                <div class="card-header">
+                    <button class="btn btn-ghost" id="btnBackToTasks">← 返回子任务</button>
+                    <div class="detail-actions">
+                        <button class="btn btn-ghost-sm" id="btnEditDetail">编辑任务</button>
+                        <button class="btn btn-danger-sm" id="btnResetDetail">重置打卡</button>
+                    </div>
+                </div>
+                <div class="detail-header" id="detailHeader"></div>
+
+                <div class="detail-section">
+                    <h3 class="section-title">每日复习排布方案</h3>
+                    <div class="daily-plan" id="detailDailyPlan"></div>
+                </div>
+
+                <div class="detail-section">
+                    <h3 class="section-title">打卡日历</h3>
+                    <div class="detail-cal-nav">
+                        <button class="btn btn-ghost-sm" id="detCalPrev">‹</button>
+                        <span class="cal-title" id="detCalTitle">--</span>
+                        <button class="btn btn-ghost-sm" id="detCalNext">›</button>
+                    </div>
+                    <div class="calendar-grid" id="detailCalendarGrid"></div>
+                    <p class="detail-cal-hint">点击日期可切换该任务的打卡状态</p>
+                </div>
+
+                <div class="detail-stats" id="detailStats"></div>
+            </section>
+
+            <!-- 难点复盘 -->
+            <section class="card review-card hidden" id="reviewCard">
+                <div class="card-header"><h2 class="card-title">难点复盘提醒</h2></div>
+                <div class="review-list" id="reviewList"></div>
+            </section>
+
+            <!-- 底部操作栏 -->
+            <footer class="app-footer">
+                <button class="btn btn-ghost" id="btnExportText">导出文本</button>
+                <button class="btn btn-ghost" id="btnResetProject">重置此项目打卡</button>
+                <button class="btn btn-danger-sm" id="btnClearAll">清空全部数据</button>
+            </footer>
         </section>
 
-        <!-- ============ 任务详情面板（点击卡片进入） ============ -->
-        <section class="card detail-card hidden" id="detailCard">
-            <div class="card-header">
-                <button id="btnBackToBoard" class="btn btn-ghost">← 返回看板</button>
-                <div class="detail-actions">
-                    <button id="btnEditDetail" class="btn btn-ghost-sm">编辑任务</button>
-                    <button id="btnResetDetail" class="btn btn-danger-sm">重置打卡</button>
-                </div>
-            </div>
-            <div class="detail-header" id="detailHeader">
-                <!-- 动态渲染任务名、难度、时长、备注 -->
-            </div>
-
-            <!-- 该任务的每日排布方案 -->
-            <div class="detail-section">
-                <h3 class="section-title">每日复习排布方案</h3>
-                <div class="daily-plan" id="detailDailyPlan"></div>
-            </div>
-
-            <!-- 该任务独立日历 + 打卡板 -->
-            <div class="detail-section">
-                <h3 class="section-title">打卡日历</h3>
-                <div class="detail-cal-nav">
-                    <button id="detCalPrev" class="btn btn-ghost-sm">‹</button>
-                    <span id="detCalTitle" class="cal-title">--</span>
-                    <button id="detCalNext" class="btn btn-ghost-sm">›</button>
-                </div>
-                <div class="calendar-grid" id="detailCalendarGrid"></div>
-                <p class="detail-cal-hint">点击日期可切换该任务的打卡状态</p>
-            </div>
-
-            <!-- 该任务完成统计 -->
-            <div class="detail-stats" id="detailStats"></div>
-        </section>
-
-        <!-- 难点复盘提示 -->
-        <section class="card review-card hidden" id="reviewCard">
-            <div class="card-header">
-                <h2 class="card-title">难点复盘提醒</h2>
-            </div>
-            <div class="review-list" id="reviewList"></div>
-        </section>
-
-        <!-- 底部操作栏 -->
-        <footer class="app-footer">
-            <button id="btnExportText" class="btn btn-ghost">导出文本</button>
-            <button id="btnResetProject" class="btn btn-ghost">重置项目打卡</button>
-            <button id="btnClearAll" class="btn btn-danger-sm">清空全部数据</button>
-        </footer>
-
-        <!-- 新建项目弹窗 -->
+        <!-- ============ 新建项目弹窗 ============ -->
         <div class="modal hidden" id="newProjectModal">
             <div class="modal-content">
                 <h3>新建复习项目</h3>
-                <input type="text" id="newProjectName" placeholder="项目名称，如：考研英语、雅思听力">
+                <input type="text" id="newProjectName" placeholder="项目名称，如：考研英语">
+                <input type="text" id="newProjectExam" placeholder="考试/目标名称（可选）">
+                <input type="date" id="newProjectDeadline">
+                <input type="number" id="newProjectDaily" placeholder="每日可用时长（小时）" min="0.5" step="0.5" value="2">
                 <div class="modal-actions">
-                    <button id="btnConfirmNewProject" class="btn btn-primary">创建</button>
-                    <button id="btnCancelNewProject" class="btn btn-ghost">取消</button>
+                    <button class="btn btn-primary" id="btnConfirmNewProject">创建</button>
+                    <button class="btn btn-ghost" id="btnCancelNewProject">取消</button>
                 </div>
             </div>
         </div>
 
-        <!-- 轻提示 toast -->
+        <!-- Toast -->
         <div class="toast hidden" id="toast"></div>
     </div>
 

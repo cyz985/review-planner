@@ -1,15 +1,15 @@
 /**
- * Store - 数据持久化层 v2
- * 使用 localStorage 自动保存所有数据
- * 任务支持独立打卡、独立糖果色
- * 从 v1 旧数据自动迁移升级
+ * Store - 数据持久化层 v3
+ * 新增：inspirations 激励语列表、项目级糖果色
+ * 向后兼容 v2 自动迁移
  */
 
 const Store = (function () {
     const LS_KEY_V1 = 'review_planner_data_v1';
-    const LS_KEY = 'review_planner_data_v2';
+    const LS_KEY_V2 = 'review_planner_data_v2';
+    const LS_KEY = 'review_planner_data_v3';
 
-    // 8 个柔和马卡龙糖果色，循环分配给任务
+    // 12 个更丰富的柔和糖果色（首页背景装饰也用这套）
     const CANDY_COLORS = [
         '#FFC9D9', // 草莓奶昔粉
         '#FFE0B5', // 蜜桃奶橙
@@ -18,10 +18,27 @@ const Store = (function () {
         '#B8DCF0', // 云朵天空蓝
         '#D4C4F5', // 薰衣草奶油紫
         '#FFD6C0', // 桃子奶橘
-        '#C9F0E8'  // 青柠奶油
+        '#C9F0E8', // 青柠奶油
+        '#F5C6E0', // 樱花奶油粉
+        '#FFE4A3', // 芒果奶黄
+        '#B7E8D4', // 抹茶奶绿
+        '#C5D4F5'  // 冰川奶蓝
     ];
 
-    /** 获取今天日期字符串 YYYY-MM-DD */
+    // 默认激励语
+    const DEFAULT_INSPIRATIONS = [
+        '慢慢来，比较快',
+        '今天比昨天多学一点就赢了',
+        '你已经走了这么远',
+        '休息是为了走更远的路',
+        '每一次打卡都是在为未来铺路',
+        '稳得住，就不怕',
+        '专注当下，别想结果',
+        '今天也是悄悄变好的一天',
+        '小步快跑，积少成多',
+        '你比自己想象的更坚强'
+    ];
+
     function todayStr() {
         const d = new Date();
         return d.getFullYear() + '-' +
@@ -29,28 +46,27 @@ const Store = (function () {
             String(d.getDate()).padStart(2, '0');
     }
 
-    /** 默认数据结构 */
     function defaultData() {
         return {
             currentProjectId: null,
-            projects: []
+            projects: [],
+            inspirations: DEFAULT_INSPIRATIONS.slice()
         };
     }
 
-    /** 默认项目结构 */
     function defaultProject(name) {
         return {
             id: 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
             name: name || '新项目',
             examName: '',
-            deadline: '',   // YYYY-MM-DD
+            deadline: '',
             dailyHours: 2,
+            colorIndex: 0,
             tasks: [],
             createdAt: Date.now()
         };
     }
 
-    /** 默认任务结构 */
     function defaultTask(name, hours, difficulty, note, colorIndex) {
         return {
             id: 't_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
@@ -61,18 +77,24 @@ const Store = (function () {
             colorIndex: typeof colorIndex === 'number' ? colorIndex : 0,
             done: false,
             completedHours: 0,
-            checkIns: {}  // 每个任务独立打卡 { 'YYYY-MM-DD': true }
+            checkIns: {}
         };
     }
 
-    /** 从 v1 旧数据迁移升级 */
-    function migrateFromV1(rawV1) {
+    /** 把 projects 补齐 colorIndex */
+    function patchProjectColors(projects) {
+        projects.forEach((p, idx) => {
+            if (typeof p.colorIndex !== 'number') p.colorIndex = idx % CANDY_COLORS.length;
+        });
+    }
+
+    /** 从 v1 / v2 迁移 */
+    function migrateFromOld(raw, fromKey) {
         try {
-            const v1 = typeof rawV1 === 'string' ? JSON.parse(rawV1) : rawV1;
+            const v = typeof raw === 'string' ? JSON.parse(raw) : raw;
             const data = defaultData();
-            data.currentProjectId = v1.currentProjectId || null;
-            (v1.projects || []).forEach(p => {
-                // 项目级全局打卡（v1 格式），作为每个任务 checkIns 的兜底基础
+            data.currentProjectId = v.currentProjectId || null;
+            (v.projects || []).forEach((p, pIdx) => {
                 const legacyGlobalCheckIns = p.checkIns || {};
                 const np = {
                     id: p.id,
@@ -80,16 +102,15 @@ const Store = (function () {
                     examName: p.examName || '',
                     deadline: p.deadline || '',
                     dailyHours: p.dailyHours || 2,
+                    colorIndex: pIdx % CANDY_COLORS.length,
                     tasks: (p.tasks || []).map((t, idx) => {
-                        // 优先用 t.history 里的日期作为该任务打卡
                         const fromHistory = (t.history || []).reduce((acc, h) => {
                             if (h && h.date) acc[h.date] = true;
                             return acc;
                         }, {});
-                        // 如果 history 没数据，就用项目级全局打卡兜底（保持旧用户升级后连续打卡天数不丢失）
                         const taskCheckIns = Object.keys(fromHistory).length > 0
                             ? fromHistory
-                            : { ...legacyGlobalCheckIns };
+                            : { ...legacyGlobalCheckIns, ...(t.checkIns || {}) };
                         return {
                             id: t.id,
                             name: t.name || '',
@@ -108,25 +129,28 @@ const Store = (function () {
             });
             return data;
         } catch (e) {
-            console.error('migrateFromV1 error:', e);
+            console.error('migrateFromOld error:', e);
             return defaultData();
         }
     }
 
-    /** 读取全部数据 */
     function load() {
         try {
-            // 优先读取 v2
             let raw = localStorage.getItem(LS_KEY);
             if (!raw) {
-                // 尝试从 v1 迁移
-                const rawV1 = localStorage.getItem(LS_KEY_V1);
-                if (rawV1) {
-                    const data = migrateFromV1(rawV1);
+                // 依次尝试 v2、v1 迁移
+                const rawV2 = localStorage.getItem(LS_KEY_V2);
+                if (rawV2) {
+                    const data = migrateFromOld(rawV2, LS_KEY_V2);
                     save(data);
                     return data;
                 }
-                // 全新初始化
+                const rawV1 = localStorage.getItem(LS_KEY_V1);
+                if (rawV1) {
+                    const data = migrateFromOld(rawV1, LS_KEY_V1);
+                    save(data);
+                    return data;
+                }
                 const data = defaultData();
                 const demo = defaultProject('示例项目');
                 demo.examName = '我的目标考试';
@@ -136,12 +160,14 @@ const Store = (function () {
                 return data;
             }
             const data = JSON.parse(raw);
-            // 兼容校验
             if (!data.projects) data.projects = [];
             if (!data.currentProjectId && data.projects.length > 0) {
                 data.currentProjectId = data.projects[0].id;
             }
-            // 兼容老版本无 colorIndex / checkIns 的任务
+            if (!Array.isArray(data.inspirations) || data.inspirations.length === 0) {
+                data.inspirations = DEFAULT_INSPIRATIONS.slice();
+            }
+            patchProjectColors(data.projects);
             data.projects.forEach(p => {
                 (p.tasks || []).forEach((t, idx) => {
                     if (typeof t.colorIndex !== 'number') t.colorIndex = idx % CANDY_COLORS.length;
@@ -155,16 +181,11 @@ const Store = (function () {
         }
     }
 
-    /** 写入全部数据 */
     function save(data) {
-        try {
-            localStorage.setItem(LS_KEY, JSON.stringify(data));
-        } catch (e) {
-            console.error('Store save error:', e);
-        }
+        try { localStorage.setItem(LS_KEY, JSON.stringify(data)); }
+        catch (e) { console.error('Store save error:', e); }
     }
 
-    /** 全局数据引用 */
     let _data = null;
     function ensureLoaded() {
         if (!_data) _data = load();
@@ -176,9 +197,7 @@ const Store = (function () {
         const data = ensureLoaded();
         return data.projects.find(p => p.id === data.currentProjectId) || null;
     }
-    function getAllProjects() {
-        return ensureLoaded().projects.slice();
-    }
+    function getAllProjects() { return ensureLoaded().projects.slice(); }
     function switchProject(id) {
         const data = ensureLoaded();
         if (data.projects.some(p => p.id === id)) {
@@ -186,9 +205,14 @@ const Store = (function () {
             save(data);
         }
     }
-    function createProject(name) {
+    function createProject(name, examName, deadline, dailyHours) {
         const data = ensureLoaded();
+        const colorIndex = data.projects.length % CANDY_COLORS.length;
         const p = defaultProject(name);
+        p.colorIndex = colorIndex;
+        if (examName !== undefined) p.examName = examName;
+        if (deadline !== undefined) p.deadline = deadline;
+        if (dailyHours !== undefined) p.dailyHours = dailyHours;
         data.projects.push(p);
         data.currentProjectId = p.id;
         save(data);
@@ -208,6 +232,7 @@ const Store = (function () {
     function updateProjectInfo(patch) {
         const p = getCurrentProject();
         if (!p) return;
+        if (patch.name !== undefined) p.name = patch.name;
         if (patch.examName !== undefined) p.examName = patch.examName;
         if (patch.deadline !== undefined) p.deadline = patch.deadline;
         if (patch.dailyHours !== undefined) p.dailyHours = Number(patch.dailyHours) || 0;
@@ -241,8 +266,6 @@ const Store = (function () {
         p.tasks = p.tasks.filter(t => t.id !== taskId);
         save(ensureLoaded());
     }
-
-    /** 切换任务完成状态（整体勾完） */
     function toggleTaskDone(taskId) {
         const p = getCurrentProject();
         if (!p) return;
@@ -251,88 +274,82 @@ const Store = (function () {
         t.done = !t.done;
         if (t.done) {
             t.completedHours = t.estimatedHours;
-            // 同时把今天也打卡
             t.checkIns[todayStr()] = true;
         }
         save(ensureLoaded());
     }
-
-    /** 切换任务某一天的打卡 */
     function toggleTaskCheckIn(taskId, dateStr) {
         const p = getCurrentProject();
         if (!p) return;
         const t = p.tasks.find(t => t.id === taskId);
         if (!t) return;
         if (!t.checkIns) t.checkIns = {};
-        if (t.checkIns[dateStr]) {
-            delete t.checkIns[dateStr];
-        } else {
-            t.checkIns[dateStr] = true;
-        }
-        // 重新计算 completedHours = 打卡天数 * (estimatedHours / 剩余天数规划)
-        // 为简化，completedHours = 打卡天数 * (estimatedHours / 7) 兜底
+        if (t.checkIns[dateStr]) delete t.checkIns[dateStr];
+        else t.checkIns[dateStr] = true;
         save(ensureLoaded());
     }
-
-    /** 重置单个任务的打卡记录 */
     function resetTaskCheckIns(taskId) {
         const p = getCurrentProject();
         if (!p) return;
         const t = p.tasks.find(t => t.id === taskId);
         if (!t) return;
-        t.checkIns = {};
-        t.done = false;
-        t.completedHours = 0;
+        t.checkIns = {}; t.done = false; t.completedHours = 0;
         save(ensureLoaded());
     }
-
-    /** 重置当前项目所有任务的打卡 */
     function resetProjectProgress() {
         const p = getCurrentProject();
         if (!p) return;
-        p.tasks.forEach(t => {
-            t.checkIns = {};
-            t.done = false;
-            t.completedHours = 0;
-        });
+        p.tasks.forEach(t => { t.checkIns = {}; t.done = false; t.completedHours = 0; });
         save(ensureLoaded());
     }
 
-    /** 清空全部数据 */
+    // ====== 激励语 ======
+    function getInspirations() {
+        const data = ensureLoaded();
+        return (data.inspirations || DEFAULT_INSPIRATIONS.slice()).slice();
+    }
+    function addInspiration(text) {
+        const data = ensureLoaded();
+        if (!Array.isArray(data.inspirations)) data.inspirations = [];
+        const t = (text || '').trim();
+        if (t) {
+            data.inspirations.push(t);
+            save(data);
+        }
+    }
+    function deleteInspiration(index) {
+        const data = ensureLoaded();
+        if (!Array.isArray(data.inspirations) || index < 0 || index >= data.inspirations.length) return;
+        data.inspirations.splice(index, 1);
+        save(data);
+    }
+    function updateInspiration(index, text) {
+        const data = ensureLoaded();
+        if (!Array.isArray(data.inspirations) || index < 0 || index >= data.inspirations.length) return;
+        const t = (text || '').trim();
+        if (t) {
+            data.inspirations[index] = t;
+            save(data);
+        }
+    }
+
     function clearAll() {
         localStorage.removeItem(LS_KEY);
         localStorage.removeItem(LS_KEY_V1);
+        localStorage.removeItem(LS_KEY_V2);
         _data = null;
     }
-
-    /** 导出 JSON 字符串 */
-    function exportJSON() {
-        return JSON.stringify(ensureLoaded(), null, 2);
-    }
-
-    /** 取糖果色（按任务 colorIndex） */
-    function getCandyColor(colorIndex) {
-        return CANDY_COLORS[colorIndex % CANDY_COLORS.length];
-    }
+    function exportJSON() { return JSON.stringify(ensureLoaded(), null, 2); }
+    function getCandyColor(colorIndex) { return CANDY_COLORS[colorIndex % CANDY_COLORS.length]; }
+    function getCandyColors() { return CANDY_COLORS.slice(); }
 
     return {
         load,
-        getCurrentProject,
-        getAllProjects,
-        switchProject,
-        createProject,
-        deleteProject,
-        updateProjectInfo,
-        addTask,
-        updateTask,
-        deleteTask,
-        toggleTaskDone,
-        toggleTaskCheckIn,
-        resetTaskCheckIns,
-        resetProjectProgress,
-        clearAll,
-        exportJSON,
-        getCandyColor,
-        todayStr
+        getCurrentProject, getAllProjects, switchProject,
+        createProject, deleteProject, updateProjectInfo,
+        addTask, updateTask, deleteTask, toggleTaskDone,
+        toggleTaskCheckIn, resetTaskCheckIns, resetProjectProgress,
+        getInspirations, addInspiration, deleteInspiration, updateInspiration,
+        clearAll, exportJSON, getCandyColor, getCandyColors, todayStr
     };
 })();

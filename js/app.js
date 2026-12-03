@@ -1,120 +1,241 @@
 /**
- * App v2 - 看板 + 任务详情双视图
- * 任务卡片网格、每任务独立打卡、糖果色区分
+ * App v3 - 三界面路由
+ * home（首页）→ projects（项目卡片）→ detail（项目详情含子任务）
  */
 
 (function () {
     'use strict';
 
-    // 视图状态
-    let calYear, calMonth;       // 全局日历年月
-    let detCalYear, detCalMonth; // 详情日历年月
-    let detailTaskId = null;     // 当前查看详情的任务 id（null = 看板视图）
-    let editingTaskId = null;    // 正在编辑的任务 id（null = 新建）
-    let toastTimer = null;
+    // ===== 界面路由状态 =====
+    const state = {
+        view: 'home',          // home | projects | detail
+        projectId: null,       // 当前进入 detail 的项目
+        taskId: null,          // detail 视图下选中的子任务（null 显示子任务列表）
+        calYear: 0, calMonth: 0,
+        detCalYear: 0, detCalMonth: 0
+    };
 
-    // DOM 引用集合
+    let editingTaskId = null;
+    let toastTimer = null;
     let DOM = {};
     function getEl(id) { return document.getElementById(id); }
 
-    // ===== 初始化 =====
+    // ===== 启动 =====
     function init() {
         Store.load();
-        bindDOM();
-        // 日历年月初始化为本月
         const now = new Date();
-        calYear = detCalYear = now.getFullYear();
-        calMonth = detCalMonth = now.getMonth();
+        state.calYear = state.detCalYear = now.getFullYear();
+        state.calMonth = state.detCalMonth = now.getMonth();
+
+        bindDOM();
         bindEvents();
-        renderAll();
+        routeTo('home');
     }
 
     function bindDOM() {
         DOM = {
-            // 项目
-            projectSelect: getEl('projectSelect'),
-            btnNewProject: getEl('btnNewProject'),
-            btnDeleteProject: getEl('btnDeleteProject'),
-            // 基础信息
+            // 视图容器
+            viewHome: getEl('home'),
+            viewProjects: getEl('projects'),
+            viewDetail: getEl('detail'),
+            // 首页
+            homeBg: getEl('homeBg'),
+            homeQuotes: getEl('homeQuotes'),
+            btnEnter: getEl('btnEnter'),
+            btnRefreshQuotes: getEl('btnRefreshQuotes'),
+            btnManageQuotes: getEl('btnManageQuotes'),
+            quoteModal: getEl('quoteModal'),
+            quoteEditList: getEl('quoteEditList'),
+            newQuoteInput: getEl('newQuoteInput'),
+            btnAddQuote: getEl('btnAddQuote'),
+            btnCloseQuoteModal: getEl('btnCloseQuoteModal'),
+            // 项目列表页
+            btnNewProjectCard: getEl('btnNewProjectCard'),
+            projectGrid: getEl('projectGrid'),
+            projectEmptyHint: getEl('projectEmptyHint'),
+            btnClearAllFromProjects: getEl('btnClearAllFromProjects'),
+            // 新建项目弹窗
+            newProjectModal: getEl('newProjectModal'),
+            newProjectName: getEl('newProjectName'),
+            newProjectExam: getEl('newProjectExam'),
+            newProjectDeadline: getEl('newProjectDeadline'),
+            newProjectDaily: getEl('newProjectDaily'),
+            btnConfirmNewProject: getEl('btnConfirmNewProject'),
+            btnCancelNewProject: getEl('btnCancelNewProject'),
+            // 项目详情页
+            detailTitle: getEl('detailTitle'),
+            btnDeleteProjectFromDetail: getEl('btnDeleteProjectFromDetail'),
+            inputProjectName: getEl('inputProjectName'),
             inputExamName: getEl('inputExamName'),
             inputDeadline: getEl('inputDeadline'),
             inputDailyHours: getEl('inputDailyHours'),
+            btnSaveProjectEdit: getEl('btnSaveProjectEdit'),
             statDaysLeft: getEl('statDaysLeft'),
             statHoursLeft: getEl('statHoursLeft'),
             statDailyNeed: getEl('statDailyNeed'),
             statStreak: getEl('statStreak'),
             warnBox: getEl('warnBox'),
-            // 环形进度
             ringFg: getEl('ringFg'),
             ringPercent: getEl('ringPercent'),
             sumDone: getEl('sumDone'),
             sumRemain: getEl('sumRemain'),
             sumTask: getEl('sumTask'),
-            // 全局日历
             calPrev: getEl('calPrev'),
             calNext: getEl('calNext'),
             calTitle: getEl('calTitle'),
             calendarGrid: getEl('calendarGrid'),
-            // 看板
-            boardCard: getEl('boardCard'),
-            taskGrid: getEl('taskGrid'),
+            btnAddTask: getEl('btnAddTask'),
+            btnSaveTask: getEl('btnSaveTask'),
+            btnCancelTask: getEl('btnCancelTask'),
             taskForm: getEl('taskForm'),
             taskName: getEl('taskName'),
             taskHours: getEl('taskHours'),
             taskDifficulty: getEl('taskDifficulty'),
             taskNote: getEl('taskNote'),
-            btnAddTask: getEl('btnAddTask'),
-            btnSaveTask: getEl('btnSaveTask'),
-            btnCancelTask: getEl('btnCancelTask'),
+            taskGrid: getEl('taskGrid'),
             emptyHint: getEl('emptyHint'),
-            // 详情
+            // 子任务详情
             detailCard: getEl('detailCard'),
-            btnBackToBoard: getEl('btnBackToBoard'),
+            btnBackToTasks: getEl('btnBackToTasks'),
+            btnEditDetail: getEl('btnEditDetail'),
+            btnResetDetail: getEl('btnResetDetail'),
             detailHeader: getEl('detailHeader'),
             detailDailyPlan: getEl('detailDailyPlan'),
             detailCalendarGrid: getEl('detailCalendarGrid'),
             detCalPrev: getEl('detCalPrev'),
             detCalNext: getEl('detCalNext'),
             detCalTitle: getEl('detCalTitle'),
-            btnEditDetail: getEl('btnEditDetail'),
-            btnResetDetail: getEl('btnResetDetail'),
             detailStats: getEl('detailStats'),
-            // 难点复盘
             reviewCard: getEl('reviewCard'),
             reviewList: getEl('reviewList'),
-            // 底部
             btnExportText: getEl('btnExportText'),
             btnResetProject: getEl('btnResetProject'),
             btnClearAll: getEl('btnClearAll'),
-            // 弹窗 + toast
-            newProjectModal: getEl('newProjectModal'),
-            newProjectName: getEl('newProjectName'),
-            btnConfirmNewProject: getEl('btnConfirmNewProject'),
-            btnCancelNewProject: getEl('btnCancelNewProject'),
+            // toast
             toast: getEl('toast')
         };
     }
 
+    // ===== 界面路由 =====
+    function routeTo(viewName, extra) {
+        state.view = viewName;
+        state.taskId = null; // 每次切界面清掉任务详情
+        DOM.viewHome.classList.toggle('hidden', viewName !== 'home');
+        DOM.viewProjects.classList.toggle('hidden', viewName !== 'projects');
+        DOM.viewDetail.classList.toggle('hidden', viewName !== 'detail');
+
+        if (viewName === 'home') renderHome();
+        else if (viewName === 'projects') renderProjectList();
+        else if (viewName === 'detail') renderDetailView();
+
+        window.scrollTo(0, 0);
+    }
+
+    function navigateToProject(projectId) {
+        state.projectId = projectId;
+        routeTo('detail');
+    }
+
     // ===== 事件绑定 =====
     function bindEvents() {
-        // 项目切换
-        DOM.projectSelect.addEventListener('change', e => {
-            Store.switchProject(e.target.value);
-            detailTaskId = null;
-            renderAll();
-        });
-        DOM.btnNewProject.addEventListener('click', openNewProjectModal);
-        DOM.btnDeleteProject.addEventListener('click', () => {
-            const p = Store.getCurrentProject();
-            if (!p) return;
-            if (!confirm(`确定删除项目「${p.name}」吗？所有任务和打卡记录都会被清空，无法恢复。`)) return;
-            Store.deleteProject(p.id);
-            detailTaskId = null;
-            renderAll();
-            showToast('项目已删除');
+        // 统一 data-nav 导航
+        document.addEventListener('click', e => {
+            const nav = e.target.closest('[data-nav]');
+            if (!nav) return;
+            const target = nav.dataset.nav;
+            if (target === 'home') routeTo('home');
+            else if (target === 'projects') routeTo('projects');
         });
 
-        // 基础信息（实时保存）
+        // ===== 首页 =====
+        DOM.btnEnter.addEventListener('click', () => routeTo('projects'));
+        DOM.btnRefreshQuotes.addEventListener('click', () => {
+            renderHomeDecorations(true);
+            showToast('已换一批～');
+        });
+        DOM.btnManageQuotes.addEventListener('click', openQuoteModal);
+        DOM.btnCloseQuoteModal.addEventListener('click', () => DOM.quoteModal.classList.add('hidden'));
+        DOM.btnAddQuote.addEventListener('click', () => {
+            const text = DOM.newQuoteInput.value.trim();
+            if (!text) return;
+            Store.addInspiration(text);
+            DOM.newQuoteInput.value = '';
+            renderQuoteEditList();
+            showToast('已添加');
+        });
+
+        // ===== 项目列表 =====
+        DOM.btnNewProjectCard.addEventListener('click', () => openNewProjectModal());
+        DOM.btnClearAllFromProjects.addEventListener('click', handleClearAll);
+
+        DOM.projectGrid.addEventListener('click', e => {
+            const card = e.target.closest('.project-card');
+            if (!card) return;
+            const projectId = card.dataset.projectId;
+            const act = e.target.closest('.project-card-actions button');
+            if (act) {
+                const action = act.dataset.action;
+                e.stopPropagation();
+                if (action === 'edit') {
+                    const p = Store.getAllProjects().find(x => x.id === projectId);
+                    if (p) {
+                        const name = prompt('修改项目名称：', p.name);
+                        if (name && name.trim()) {
+                            Store.updateProjectInfo({ name: name.trim() });
+                            // 注意：updateProjectInfo 操作 currentProject
+                            Store.switchProject(projectId);
+                            Store.updateProjectInfo({ name: name.trim() });
+                            renderProjectList();
+                        }
+                    }
+                } else if (action === 'delete') {
+                    const p = Store.getAllProjects().find(x => x.id === projectId);
+                    if (!p) return;
+                    if (!confirm(`确定删除项目「${p.name}」吗？`)) return;
+                    Store.deleteProject(projectId);
+                    renderProjectList();
+                    showToast('已删除');
+                }
+                return;
+            }
+            Store.switchProject(projectId);
+            navigateToProject(projectId);
+        });
+
+        // ===== 新建项目弹窗 =====
+        DOM.btnConfirmNewProject.addEventListener('click', () => {
+            const name = DOM.newProjectName.value.trim();
+            if (!name) { showToast('请输入项目名称'); return; }
+            const exam = DOM.newProjectExam.value.trim();
+            const dl = DOM.newProjectDeadline.value;
+            const daily = Number(DOM.newProjectDaily.value) || 2;
+            Store.createProject(name, exam, dl, daily);
+            DOM.newProjectModal.classList.add('hidden');
+            DOM.newProjectName.value = '';
+            DOM.newProjectExam.value = '';
+            DOM.newProjectDeadline.value = '';
+            DOM.newProjectDaily.value = '2';
+            // 创建后直接导航到详情页
+            const p = Store.getCurrentProject();
+            if (p) navigateToProject(p.id);
+            else routeTo('projects');
+        });
+        DOM.btnCancelNewProject.addEventListener('click', () => {
+            DOM.newProjectModal.classList.add('hidden');
+        });
+
+        // ===== 项目详情页 - 基础信息 =====
+        DOM.btnDeleteProjectFromDetail.addEventListener('click', () => {
+            const p = Store.getCurrentProject();
+            if (!p) return;
+            if (!confirm(`确定删除项目「${p.name}」吗？所有数据都会被清空。`)) return;
+            Store.deleteProject(p.id);
+            routeTo('projects');
+            showToast('已删除');
+        });
+        DOM.inputProjectName.addEventListener('input', () => {
+            Store.updateProjectInfo({ name: DOM.inputProjectName.value });
+        });
         DOM.inputExamName.addEventListener('input', () => {
             Store.updateProjectInfo({ examName: DOM.inputExamName.value });
         });
@@ -122,18 +243,27 @@
             Store.updateProjectInfo({ deadline: DOM.inputDeadline.value });
             renderStats();
             renderCalendar();
-            if (detailTaskId) renderDetailPanel();
+            if (state.taskId) renderTaskDetailPanel();
         });
         DOM.inputDailyHours.addEventListener('change', () => {
             Store.updateProjectInfo({ dailyHours: DOM.inputDailyHours.value });
             renderStats();
         });
+        DOM.btnSaveProjectEdit.addEventListener('click', () => {
+            Store.updateProjectInfo({
+                name: DOM.inputProjectName.value,
+                examName: DOM.inputExamName.value,
+                deadline: DOM.inputDeadline.value,
+                dailyHours: DOM.inputDailyHours.value
+            });
+            showToast('已保存');
+        });
 
-        // 全局日历导航
-        DOM.calPrev.addEventListener('click', () => { calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } renderCalendar(); });
-        DOM.calNext.addEventListener('click', () => { calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; } renderCalendar(); });
+        // 全局日历
+        DOM.calPrev.addEventListener('click', () => { state.calMonth--; if (state.calMonth < 0) { state.calMonth = 11; state.calYear--; } renderCalendar(); });
+        DOM.calNext.addEventListener('click', () => { state.calMonth++; if (state.calMonth > 11) { state.calMonth = 0; state.calYear++; } renderCalendar(); });
 
-        // 看板：添加/编辑任务表单
+        // 子任务表单
         DOM.btnAddTask.addEventListener('click', () => {
             editingTaskId = null;
             DOM.taskForm.classList.remove('hidden');
@@ -141,8 +271,8 @@
             DOM.taskHours.value = '';
             DOM.taskDifficulty.value = 'medium';
             DOM.taskNote.value = '';
-            DOM.taskName.focus();
             DOM.btnSaveTask.textContent = '保存';
+            DOM.taskName.focus();
         });
         DOM.btnCancelTask.addEventListener('click', () => {
             DOM.taskForm.classList.add('hidden');
@@ -150,173 +280,345 @@
         });
         DOM.btnSaveTask.addEventListener('click', () => handleSaveTask());
 
-        // 任务卡片网格（事件委托）
+        // 子任务卡片网格
         DOM.taskGrid.addEventListener('click', e => {
-            const tgt = e.target.closest('[data-action]');
-            if (!tgt) {
-                // 点击卡片本体 → 进入详情
-                const card = e.target.closest('.task-card');
-                if (card) {
-                    openDetail(card.dataset.taskId);
+            const tgt = e.target.closest('[data-action], .task-card');
+            if (!tgt) return;
+            const act = tgt.dataset.action;
+            const taskId = tgt.dataset.taskId || (tgt.classList.contains('task-card') ? tgt.dataset.taskId : null);
+            if (act) {
+                e.stopPropagation();
+                const tId = tgt.dataset.taskId;
+                switch (act) {
+                    case 'toggle':
+                        Store.toggleTaskDone(tId);
+                        renderProgress(); renderCalendar();
+                        renderTaskGrid(); renderReviewList();
+                        break;
+                    case 'delete':
+                        if (!confirm('确定删除这个任务吗？')) return;
+                        Store.deleteTask(tId);
+                        renderAllOnDetail();
+                        showToast('已删除');
+                        break;
                 }
                 return;
             }
-            const taskId = tgt.dataset.taskId;
-            const action = tgt.dataset.action;
-            switch (action) {
-                case 'toggle':
-                    e.stopPropagation();
-                    Store.toggleTaskDone(taskId);
-                    renderAll();
-                    break;
-                case 'edit':
-                    e.stopPropagation();
-                    openEditTask(taskId);
-                    break;
-                case 'delete':
-                    e.stopPropagation();
-                    if (!confirm('确定删除这个任务吗？')) return;
-                    Store.deleteTask(taskId);
-                    if (detailTaskId === taskId) detailTaskId = null;
-                    renderAll();
-                    showToast('已删除');
-                    break;
+            // 点击卡片 → 进入任务专属详情
+            if (tgt.classList.contains('task-card') && tgt.dataset.taskId) {
+                state.taskId = tgt.dataset.taskId;
+                renderAllOnDetail();
+                DOM.detailCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
         });
 
-        // 详情：返回看板
-        DOM.btnBackToBoard.addEventListener('click', () => {
-            detailTaskId = null;
-            renderAll();
-        });
-        DOM.btnEditDetail.addEventListener('click', () => {
-            if (!detailTaskId) return;
-            openEditTask(detailTaskId);
-            // 打开表单后隐藏详情面板，等保存后切回看板
-            DOM.detailCard.classList.add('hidden');
-            DOM.boardCard.classList.remove('hidden');
-            DOM.taskForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        // 任务详情面板返回 / 重置 / 编辑
+        DOM.btnBackToTasks.addEventListener('click', () => {
+            state.taskId = null;
+            renderAllOnDetail();
         });
         DOM.btnResetDetail.addEventListener('click', () => {
-            if (!detailTaskId) return;
+            if (!state.taskId) return;
             const p = Store.getCurrentProject();
-            const t = p && p.tasks.find(x => x.id === detailTaskId);
+            const t = p && p.tasks.find(x => x.id === state.taskId);
             if (!t) return;
-            if (!confirm(`确定重置任务「${t.name}」的打卡记录吗？任务本身会保留。`)) return;
-            Store.resetTaskCheckIns(detailTaskId);
-            renderAll();
+            if (!confirm(`确定重置「${t.name}」的打卡记录吗？`)) return;
+            Store.resetTaskCheckIns(state.taskId);
+            renderAllOnDetail();
             showToast('已重置该任务打卡');
         });
+        DOM.btnEditDetail.addEventListener('click', () => {
+            if (!state.taskId) return;
+            openEditTask(state.taskId);
+        });
 
-        // 详情日历导航
-        DOM.detCalPrev.addEventListener('click', () => { detCalMonth--; if (detCalMonth < 0) { detCalMonth = 11; detCalYear--; } renderDetailCalendar(); });
-        DOM.detCalNext.addEventListener('click', () => { detCalMonth++; if (detCalMonth > 11) { detCalMonth = 0; detCalYear++; } renderDetailCalendar(); });
+        // 任务详情日历
+        DOM.detCalPrev.addEventListener('click', () => { state.detCalMonth--; if (state.detCalMonth < 0) { state.detCalMonth = 11; state.detCalYear--; } if (state.taskId) renderTaskDetailPanel(); });
+        DOM.detCalNext.addEventListener('click', () => { state.detCalMonth++; if (state.detCalMonth > 11) { state.detCalMonth = 0; state.detCalYear++; } if (state.taskId) renderTaskDetailPanel(); });
 
-        // 详情日历：点击日期切换打卡
         DOM.detailCalendarGrid.addEventListener('click', e => {
             const cell = e.target.closest('.cal-day:not(.cal-empty)');
-            if (!cell || !detailTaskId) return;
-            const key = cell.dataset.key;
-            Store.toggleTaskCheckIn(detailTaskId, key);
-            // 立即刷新所有相关面板
-            renderAll();
+            if (!cell || !state.taskId) return;
+            Store.toggleTaskCheckIn(state.taskId, cell.dataset.key);
+            renderAllOnDetail();
             showToast('打卡已更新');
         });
 
         // 底部操作
-        DOM.btnExportText.addEventListener('click', handleExportText);
+        DOM.btnExportText.addEventListener('click', () => {
+            const p = Store.getCurrentProject();
+            if (!p) return;
+            const s = Planner.projectStats(p);
+            const text = Planner.exportText(p, s);
+            const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${p.name}_复习计划_${Planner.dateKey(new Date())}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('已导出');
+        });
         DOM.btnResetProject.addEventListener('click', () => {
-            if (!confirm('确定重置当前项目所有任务的打卡记录吗？任务本身会保留。')) return;
+            if (!confirm('确定重置此项目所有任务打卡吗？')) return;
             Store.resetProjectProgress();
-            renderAll();
+            renderAllOnDetail();
             showToast('已重置');
         });
-        DOM.btnClearAll.addEventListener('click', () => {
-            if (!confirm('⚠ 这会清空所有项目、任务、打卡记录，无法恢复！确定继续吗？')) return;
-            if (!confirm('最后确认：真的要清空全部数据吗？')) return;
-            Store.clearAll();
-            location.reload();
-        });
-
-        // 新建项目弹窗
-        DOM.btnConfirmNewProject.addEventListener('click', () => {
-            const name = DOM.newProjectName.value.trim();
-            if (!name) { showToast('请输入项目名称'); return; }
-            Store.createProject(name);
-            DOM.newProjectModal.classList.add('hidden');
-            DOM.newProjectName.value = '';
-            detailTaskId = null;
-            renderAll();
-        });
-        DOM.btnCancelNewProject.addEventListener('click', () => {
-            DOM.newProjectModal.classList.add('hidden');
-            DOM.newProjectName.value = '';
-        });
+        DOM.btnClearAll.addEventListener('click', handleClearAll);
     }
 
-    // ===== 渲染总调度 =====
-    function renderAll() {
-        // 项目切换
-        renderProjectSelect();
-        renderProjectInfo();
-        // 顶部总览
-        renderStats();
-        renderProgress();
-        // 全局日历（合并所有任务打卡）
-        renderCalendar();
-        // 看板 vs 详情
-        if (detailTaskId) {
-            DOM.boardCard.classList.add('hidden');
-            DOM.detailCard.classList.remove('hidden');
-            renderDetailPanel();
-        } else {
-            DOM.boardCard.classList.remove('hidden');
-            DOM.detailCard.classList.add('hidden');
-            renderTaskGrid();
+    // ===== 首页 =====
+    function renderHome() {
+        renderHomeDecorations();
+    }
+
+    function renderHomeDecorations(randomizeQuotes) {
+        // 清除旧
+        DOM.homeBg.innerHTML = '';
+        DOM.homeQuotes.innerHTML = '';
+
+        const colors = Store.getCandyColors();
+
+        // 1. 漂浮糖果气泡
+        for (let i = 0; i < 10; i++) {
+            const b = document.createElement('div');
+            b.className = 'home-bubble';
+            const size = 30 + Math.random() * 100;
+            b.style.width = size + 'px';
+            b.style.height = size + 'px';
+            b.style.left = (Math.random() * 100) + '%';
+            b.style.top = (Math.random() * 100) + '%';
+            b.style.background = colors[Math.floor(Math.random() * colors.length)];
+            b.style.animationDuration = (6 + Math.random() * 6) + 's';
+            b.style.animationDelay = (Math.random() * 4) + 's';
+            DOM.homeBg.appendChild(b);
         }
-        // 难点复盘
-        renderReviewList();
-    }
+        // 2. 呼吸光晕
+        for (let i = 0; i < 4; i++) {
+            const p = document.createElement('div');
+            p.className = 'home-pulse';
+            const size = 180 + Math.random() * 140;
+            p.style.width = size + 'px';
+            p.style.height = size + 'px';
+            p.style.left = (Math.random() * 80) + '%';
+            p.style.top = (Math.random() * 80) + '%';
+            p.style.background = colors[Math.floor(Math.random() * colors.length)];
+            p.style.animationDuration = (5 + Math.random() * 4) + 's';
+            p.style.animationDelay = (Math.random() * 3) + 's';
+            DOM.homeBg.appendChild(p);
+        }
+        // 3. 飘落星点
+        for (let i = 0; i < 14; i++) {
+            const s = document.createElement('div');
+            s.className = 'home-sparkle';
+            s.textContent = '✦';
+            s.style.left = (Math.random() * 100) + '%';
+            s.style.top = '-20px';
+            s.style.animationDuration = (7 + Math.random() * 8) + 's';
+            s.style.animationDelay = (Math.random() * 8) + 's';
+            s.style.fontSize = (10 + Math.random() * 10) + 'px';
+            DOM.homeBg.appendChild(s);
+        }
 
-    function renderProjectSelect() {
-        DOM.projectSelect.innerHTML = '';
-        Store.getAllProjects().forEach(p => {
-            const opt = document.createElement('option');
-            opt.value = p.id;
-            opt.textContent = p.name;
-            DOM.projectSelect.appendChild(opt);
+        // 4. 激励语散布
+        const quotes = Store.getInspirations();
+        // 随机抽取 6-9 条
+        const count = Math.min(quotes.length, 6 + Math.floor(Math.random() * 4));
+        const shuffled = quotes.slice().sort(() => Math.random() - 0.5).slice(0, count);
+
+        // 预定义若干位置区（左上、中上、右上、左中、右中、左下、中下、右下）
+        const positions = [
+            { top: '8%',  left: '5%' },
+            { top: '14%', left: '55%' },
+            { top: '10%', right: '4%' },
+            { top: '32%', left: '3%' },
+            { top: '36%', right: '5%' },
+            { top: '48%', left: '8%' },
+            { top: '52%', right: '12%' },
+            { top: '70%', left: '12%' },
+            { top: '72%', right: '6%' },
+            { top: '85%', left: '30%' },
+        ];
+
+        shuffled.forEach((q, i) => {
+            const span = document.createElement('div');
+            span.className = 'home-quote';
+            span.textContent = q;
+            const color = colors[Math.floor(Math.random() * colors.length)];
+            span.style.background = color;
+            span.style.color = pickTextColor(color);
+            span.style.fontSize = (0.85 + Math.random() * 0.4) + 'rem';
+            span.style.transform = `rotate(${(Math.random() * 6 - 3).toFixed(2)}deg)`;
+            span.style.animationDelay = (Math.random() * 0.8).toFixed(2) + 's';
+
+            const pos = positions[i % positions.length];
+            span.style.top = pos.top;
+            if (pos.left !== undefined) span.style.left = pos.left;
+            if (pos.right !== undefined) span.style.right = pos.right;
+            DOM.homeQuotes.appendChild(span);
         });
-        const cur = Store.getCurrentProject();
-        if (cur) DOM.projectSelect.value = cur.id;
     }
 
-    function renderProjectInfo() {
-        const p = Store.getCurrentProject();
-        if (!p) {
-            DOM.inputExamName.value = '';
-            DOM.inputDeadline.value = '';
-            DOM.inputDailyHours.value = 2;
+    /** 基于背景色自动选择黑/白文字（简化：直接用深褐） */
+    function pickTextColor(bg) {
+        // 把 hex 拆成 rgb，算亮度
+        const hex = bg.replace('#', '');
+        const r = parseInt(hex.slice(0, 2), 16);
+        const g = parseInt(hex.slice(2, 4), 16);
+        const b = parseInt(hex.slice(4, 6), 16);
+        const l = (r * 299 + g * 587 + b * 114) / 1000;
+        return l > 180 ? '#6D4F4F' : '#FFFFFF';
+    }
+
+    function openQuoteModal() {
+        renderQuoteEditList();
+        DOM.quoteModal.classList.remove('hidden');
+    }
+    function renderQuoteEditList() {
+        const quotes = Store.getInspirations();
+        DOM.quoteEditList.innerHTML = '';
+        quotes.forEach((q, i) => {
+            const row = document.createElement('div');
+            row.className = 'quote-edit-item';
+            row.innerHTML = `
+                <input type="text" value="${escapeHTML(q)}" data-idx="${i}">
+                <button data-idx="${i}">删除</button>
+            `;
+            DOM.quoteEditList.appendChild(row);
+        });
+        DOM.quoteEditList.querySelectorAll('input').forEach(inp => {
+            inp.addEventListener('change', () => {
+                const idx = Number(inp.dataset.idx);
+                Store.updateInspiration(idx, inp.value);
+            });
+        });
+        DOM.quoteEditList.querySelectorAll('button').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const idx = Number(btn.dataset.idx);
+                if (confirm('删除这条？')) {
+                    Store.deleteInspiration(idx);
+                    renderQuoteEditList();
+                }
+            });
+        });
+    }
+
+    // ===== 项目列表页 =====
+    function renderProjectList() {
+        const projects = Store.getAllProjects();
+        DOM.projectGrid.innerHTML = '';
+        if (!projects.length) {
+            DOM.projectEmptyHint.classList.remove('hidden');
             return;
         }
+        DOM.projectEmptyHint.classList.add('hidden');
+
+        const diffMap = { easy: '简单', medium: '中等', hard: '难点' };
+        projects.forEach(p => {
+            const color = Store.getCandyColor(p.colorIndex);
+            const s = Planner.projectStats(p);
+            const days = !isFinite(s.daysLeft) ? '—' : (s.daysLeft + '天');
+            const estHours = (p.tasks || []).reduce((acc, t) => acc + (t.estimatedHours || 0), 0);
+
+            const card = document.createElement('div');
+            card.className = 'project-card';
+            card.dataset.projectId = p.id;
+            card.style.background = color;
+            card.innerHTML = `
+                <div class="project-card-actions">
+                    <button data-action="edit" data-project-id="${p.id}" title="改名">改名</button>
+                    <button data-action="delete" data-project-id="${p.id}" title="删除" class="danger">删</button>
+                </div>
+                <div class="project-card-top">
+                    <div class="project-card-name">${escapeHTML(p.name)}</div>
+                </div>
+                <div class="project-card-exam">${escapeHTML(p.examName || '未设置目标考试')}</div>
+                <div class="project-card-stats">
+                    <div class="project-card-stat">
+                        <div class="project-card-stat-label">剩余天数</div>
+                        <div class="project-card-stat-value">${days}</div>
+                    </div>
+                    <div class="project-card-stat">
+                        <div class="project-card-stat-label">子任务</div>
+                        <div class="project-card-stat-value">${p.tasks.length}</div>
+                    </div>
+                    <div class="project-card-stat">
+                        <div class="project-card-stat-label">已打卡</div>
+                        <div class="project-card-stat-value">${s.streak}天</div>
+                    </div>
+                </div>
+                <div class="project-card-bar">
+                    <div class="project-card-bar-fill" style="width:${s.percent}%"></div>
+                </div>
+                <div class="project-card-footer">
+                    <span>截止：${p.deadline || '未设'} · ${estHours.toFixed(1)}h</span>
+                    <span class="pct">${s.percent}%</span>
+                </div>
+            `;
+            DOM.projectGrid.appendChild(card);
+        });
+    }
+
+    function openNewProjectModal() {
+        DOM.newProjectModal.classList.remove('hidden');
+        setTimeout(() => DOM.newProjectName.focus(), 50);
+    }
+
+    // ===== 项目详情页 =====
+    function renderDetailView() {
+        const p = Store.getCurrentProject();
+        if (!p) {
+            routeTo('projects');
+            return;
+        }
+        DOM.detailTitle.textContent = p.name;
+        // 基础信息回填
+        DOM.inputProjectName.value = p.name;
         DOM.inputExamName.value = p.examName || '';
         DOM.inputDeadline.value = p.deadline || '';
         DOM.inputDailyHours.value = p.dailyHours || 2;
+
+        renderStats();
+        renderProgress();
+        renderCalendar();
+
+        // 子任务列表 or 子任务详情
+        if (state.taskId) {
+            DOM.taskGrid.classList.add('hidden');
+            DOM.emptyHint.classList.add('hidden');
+            DOM.taskForm.classList.add('hidden');
+            renderTaskDetailPanel();
+        } else {
+            DOM.detailCard.classList.add('hidden');
+            renderTaskGrid();
+        }
+        renderReviewList();
     }
 
-    // ===== 统计 =====
+    function renderAllOnDetail() {
+        if (state.view !== 'detail') return;
+        renderStats();
+        renderProgress();
+        renderCalendar();
+        if (state.taskId) renderTaskDetailPanel();
+        else renderTaskGrid();
+        renderReviewList();
+    }
+
     function renderStats() {
         const p = Store.getCurrentProject();
         if (!p) return;
         const s = Planner.projectStats(p);
         if (!s) return;
-
         DOM.statDaysLeft.textContent = !isFinite(s.daysLeft) ? '未设截止' : s.daysLeft + '天';
         DOM.statHoursLeft.textContent = Planner.fmtHours(s.remainHours);
         DOM.statDailyNeed.textContent = s.dailyNeed === null ? '--' : Planner.fmtHours(s.dailyNeed);
         DOM.statStreak.textContent = s.streak + '天';
-
         if (s.overloaded) {
-            DOM.warnBox.textContent = `任务量超支啦！日均需学习 ${Planner.fmtHours(s.dailyNeed)}，但每天只有 ${s.dailyHours}h，建议减少任务或延长每日时长～`;
+            DOM.warnBox.textContent = `任务量超支啦！日均需 ${Planner.fmtHours(s.dailyNeed)}，但每天只有 ${s.dailyHours}h`;
             DOM.warnBox.classList.remove('hidden');
         } else {
             DOM.warnBox.classList.add('hidden');
@@ -328,56 +630,51 @@
         if (!p) return;
         const s = Planner.projectStats(p);
         if (!s) return;
-
         const CIRC = 2 * Math.PI * 52;
         const offset = CIRC * (1 - s.percent / 100);
         DOM.ringFg.setAttribute('stroke-dasharray', CIRC.toFixed(1));
         DOM.ringFg.style.strokeDashoffset = offset.toFixed(1);
         DOM.ringPercent.textContent = s.percent + '%';
-
         DOM.sumDone.textContent = Planner.fmtHours(s.doneHours);
         DOM.sumRemain.textContent = Planner.fmtHours(s.remainHours);
         DOM.sumTask.textContent = `${s.doneCount} / ${s.taskCount}`;
     }
 
-    // ===== 全局日历 =====
     function renderCalendar() {
         const p = Store.getCurrentProject();
         const merged = p ? Planner.mergeTaskCheckIns(p) : {};
         const plan = p ? Planner.buildDailyPlan(p) : {};
-        const cells = Planner.buildCalendar(calYear, calMonth, merged, plan);
-        DOM.calTitle.textContent = `${calYear}年 ${calMonth + 1}月`;
+        const cells = Planner.buildCalendar(state.calYear, state.calMonth, merged, plan);
+        DOM.calTitle.textContent = `${state.calYear}年 ${state.calMonth + 1}月`;
 
         const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
         DOM.calendarGrid.innerHTML = '';
         weekdays.forEach(w => {
-            const label = document.createElement('div');
-            label.className = 'cal-day-label';
-            label.textContent = w;
-            DOM.calendarGrid.appendChild(label);
+            const l = document.createElement('div');
+            l.className = 'cal-day-label';
+            l.textContent = w;
+            DOM.calendarGrid.appendChild(l);
         });
         cells.forEach(c => {
-            const cell = document.createElement('div');
+            const el = document.createElement('div');
             if (c.empty) {
-                cell.className = 'cal-day cal-empty';
+                el.className = 'cal-day cal-empty';
             } else {
-                cell.className = 'cal-day';
-                cell.textContent = c.date;
-                if (c.isToday) cell.classList.add('cal-today');
-                if (c.isDone) cell.classList.add('cal-done');
-                else if (c.isPlan) cell.classList.add('cal-plan');
-                cell.title = c.isDone ? '已打卡' : (c.isPlan ? '有安排' : '');
+                el.className = 'cal-day';
+                el.textContent = c.date;
+                if (c.isToday) el.classList.add('cal-today');
+                if (c.isDone) el.classList.add('cal-done');
+                else if (c.isPlan) el.classList.add('cal-plan');
                 if (c.isPlan && !c.isDone) {
                     const dot = document.createElement('i');
                     dot.className = 'dot-indicator';
-                    cell.appendChild(dot);
+                    el.appendChild(dot);
                 }
             }
-            DOM.calendarGrid.appendChild(cell);
+            DOM.calendarGrid.appendChild(el);
         });
     }
 
-    // ===== 看板：任务卡片网格 =====
     function renderTaskGrid() {
         const p = Store.getCurrentProject();
         DOM.taskGrid.innerHTML = '';
@@ -386,25 +683,26 @@
             return;
         }
         DOM.emptyHint.classList.add('hidden');
+        DOM.taskGrid.classList.remove('hidden');
 
         const diffMap = { easy: '简单', medium: '中等', hard: '难点' };
         p.tasks.forEach(t => {
             const candy = Store.getCandyColor(t.colorIndex);
-            const bg = candy;
             const est = t.estimatedHours || 0;
             const checkDays = Object.keys(t.checkIns || {}).length;
             const perDay = est > 0 ? Math.max(est / 7, 0.1) : 0;
             const doneHours = Math.min(est, checkDays * perDay);
             const percent = est > 0 ? Math.round((doneHours / est) * 100) : 0;
+            const isDone = percent >= 100 || t.done;
 
             const card = document.createElement('div');
-            card.className = 'task-card' + (percent >= 100 || t.done ? ' task-done' : '');
+            card.className = 'task-card' + (isDone ? ' task-done' : '');
             card.dataset.taskId = t.id;
-            card.style.background = bg;
+            card.style.background = candy;
             card.innerHTML = `
                 <div class="task-card-top">
                     <span class="task-difficulty-chip ${t.difficulty}">${diffMap[t.difficulty] || t.difficulty}</span>
-                    <div class="task-card-check ${percent >= 100 || t.done ? 'checked' : ''}" data-action="toggle" data-task-id="${t.id}" title="标记完成">
+                    <div class="task-card-check ${isDone ? 'checked' : ''}" data-action="toggle" data-task-id="${t.id}" title="标记完成">
                         <svg viewBox="0 0 24 24"><polyline points="5 12 10 17 19 8"></polyline></svg>
                     </div>
                 </div>
@@ -417,32 +715,26 @@
                     <div class="task-card-bar-fill" style="width:${percent}%"></div>
                 </div>
                 <div class="task-card-actions">
-                    <button data-action="edit" data-task-id="${t.id}">编辑</button>
-                    <button data-action="delete" data-task-id="${t.id}">删除</button>
+                    <button data-action="delete" data-task-id="${t.id}" title="删除">删除</button>
                 </div>
             `;
             DOM.taskGrid.appendChild(card);
         });
     }
 
-    // ===== 详情面板 =====
-    function openDetail(taskId) {
-        detailTaskId = taskId;
-        DOM.taskForm.classList.add('hidden');
-        renderAll();
-        // 滚到顶部
-        DOM.detailCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-
-    function renderDetailPanel() {
+    // ===== 子任务专属详情 =====
+    function renderTaskDetailPanel() {
         const p = Store.getCurrentProject();
-        const t = p && p.tasks.find(x => x.id === detailTaskId);
+        const t = p && p.tasks.find(x => x.id === state.taskId);
         if (!t) {
+            state.taskId = null;
             DOM.detailCard.classList.add('hidden');
-            DOM.boardCard.classList.remove('hidden');
             return;
         }
-        // 标题
+        DOM.detailCard.classList.remove('hidden');
+        DOM.taskGrid.classList.add('hidden');
+
+        // 头部
         const candy = Store.getCandyColor(t.colorIndex);
         const diffMap = { easy: '简单', medium: '中等', hard: '难点' };
         DOM.detailHeader.style.background = candy;
@@ -456,11 +748,11 @@
             ${t.note ? `<div class="detail-header-note">📝 ${escapeHTML(t.note)}</div>` : ''}
         `;
 
-        // 每日排布方案
+        // 每日排布
         const plan = Planner.buildTaskDailyPlan(p, t);
         DOM.detailDailyPlan.innerHTML = '';
         if (plan.length === 0) {
-            DOM.detailDailyPlan.innerHTML = '<div class="daily-plan-empty">请先在基础信息里填写截止日期和每日可用时长～</div>';
+            DOM.detailDailyPlan.innerHTML = '<div class="daily-plan-empty">请先填写截止日期和每日时长～</div>';
         } else {
             plan.forEach(item => {
                 const div = document.createElement('div');
@@ -476,64 +768,57 @@
         }
 
         // 详情日历
-        renderDetailCalendar();
-
-        // 详情统计
-        const ts = Planner.taskStats(p, t.id);
-        if (ts) {
-            DOM.detailStats.innerHTML = `
-                <div class="detail-stat">
-                    <div class="detail-stat-label">预估时长</div>
-                    <div class="detail-stat-value">${ts.est.toFixed(1)}h</div>
-                </div>
-                <div class="detail-stat">
-                    <div class="detail-stat-label">已折算</div>
-                    <div class="detail-stat-value">${ts.doneHours.toFixed(1)}h</div>
-                </div>
-                <div class="detail-stat">
-                    <div class="detail-stat-label">打卡天数</div>
-                    <div class="detail-stat-value">${ts.checkDays} 天</div>
-                </div>
-                <div class="detail-stat">
-                    <div class="detail-stat-label">连续打卡</div>
-                    <div class="detail-stat-value">${ts.streak} 天</div>
-                </div>
-            `;
-        }
-    }
-
-    function renderDetailCalendar() {
-        if (!detailTaskId) return;
-        const p = Store.getCurrentProject();
-        const t = p && p.tasks.find(x => x.id === detailTaskId);
-        if (!t) return;
-
-        DOM.detCalTitle.textContent = `${detCalYear}年 ${detCalMonth + 1}月`;
-
-        // 构造 cells（复用 Planner.buildCalendar）
-        const cells = Planner.buildCalendar(detCalYear, detCalMonth, t.checkIns, null);
-        // 但我们要把 date-key 存在 cell.dataset 里，方便点击用
+        DOM.detCalTitle.textContent = `${state.detCalYear}年 ${state.detCalMonth + 1}月`;
+        const cells = Planner.buildCalendar(state.detCalYear, state.detCalMonth, t.checkIns, null);
         DOM.detailCalendarGrid.innerHTML = '';
         const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
         weekdays.forEach(w => {
-            const label = document.createElement('div');
-            label.className = 'cal-day-label';
-            label.textContent = w;
-            DOM.detailCalendarGrid.appendChild(label);
+            const l = document.createElement('div');
+            l.className = 'cal-day-label';
+            l.textContent = w;
+            DOM.detailCalendarGrid.appendChild(l);
         });
         cells.forEach(c => {
-            const cell = document.createElement('div');
-            cell.dataset.key = c.key;
+            const el = document.createElement('div');
+            el.dataset.key = c.key;
             if (c.empty) {
-                cell.className = 'cal-day cal-empty';
+                el.className = 'cal-day cal-empty';
             } else {
-                cell.className = 'cal-day';
-                cell.textContent = c.date;
-                if (c.isToday) cell.classList.add('cal-today');
-                if (c.isDone) cell.classList.add('cal-done');
-                cell.title = c.isDone ? '已打卡（点击取消）' : '点击打卡';
+                el.className = 'cal-day';
+                el.textContent = c.date;
+                if (c.isToday) el.classList.add('cal-today');
+                if (c.isDone) el.classList.add('cal-done');
+                el.title = c.isDone ? '已打卡（点击取消）' : '点击打卡';
             }
-            DOM.detailCalendarGrid.appendChild(cell);
+            DOM.detailCalendarGrid.appendChild(el);
+        });
+
+        // 详情统计
+        const ts = Planner.taskStats(p, t.id);
+        DOM.detailStats.innerHTML = `
+            <div class="detail-stat"><div class="detail-stat-label">预估时长</div><div class="detail-stat-value">${ts.est.toFixed(1)}h</div></div>
+            <div class="detail-stat"><div class="detail-stat-label">已折算</div><div class="detail-stat-value">${ts.doneHours.toFixed(1)}h</div></div>
+            <div class="detail-stat"><div class="detail-stat-label">打卡天数</div><div class="detail-stat-value">${ts.checkDays} 天</div></div>
+            <div class="detail-stat"><div class="detail-stat-label">连续打卡</div><div class="detail-stat-value">${ts.streak} 天</div></div>
+        `;
+    }
+
+    function renderReviewList() {
+        const p = Store.getCurrentProject();
+        if (!p) { DOM.reviewCard.classList.add('hidden'); return; }
+        const list = Planner.reviewCandidates(p);
+        if (!list.length) { DOM.reviewCard.classList.add('hidden'); return; }
+        DOM.reviewCard.classList.remove('hidden');
+        DOM.reviewList.innerHTML = '';
+        list.forEach(r => {
+            const item = document.createElement('div');
+            item.className = 'review-item';
+            item.innerHTML = `
+                <div class="project-card-name" style="font-size:1rem;">${escapeHTML(r.taskName)}</div>
+                <div class="project-card-exam">上次完成：${r.lastDate}</div>
+                <span class="review-mark">${r.label}</span>
+            `;
+            DOM.reviewList.appendChild(item);
         });
     }
 
@@ -544,7 +829,6 @@
         const hours = Number(DOM.taskHours.value) || 1;
         const difficulty = DOM.taskDifficulty.value;
         const note = DOM.taskNote.value.trim();
-
         if (editingTaskId) {
             Store.updateTask(editingTaskId, { name, estimatedHours: hours, difficulty, note });
             showToast('已更新');
@@ -554,9 +838,8 @@
         }
         DOM.taskForm.classList.add('hidden');
         editingTaskId = null;
-        renderAll();
+        renderAllOnDetail();
     }
-
     function openEditTask(taskId) {
         const p = Store.getCurrentProject();
         const t = p && p.tasks.find(x => x.id === taskId);
@@ -571,48 +854,12 @@
         DOM.taskForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
-    // ===== 难点复盘 =====
-    function renderReviewList() {
-        const p = Store.getCurrentProject();
-        if (!p) { DOM.reviewCard.classList.add('hidden'); return; }
-        const list = Planner.reviewCandidates(p);
-        if (!list.length) { DOM.reviewCard.classList.add('hidden'); return; }
-        DOM.reviewCard.classList.remove('hidden');
-        DOM.reviewList.innerHTML = '';
-        list.forEach(r => {
-            const item = document.createElement('div');
-            item.className = 'review-item';
-            item.innerHTML = `
-                <div class="review-name">${escapeHTML(r.taskName)}</div>
-                <div class="review-info">上次完成：${r.lastDate}</div>
-                <span class="review-mark">${r.label}</span>
-            `;
-            DOM.reviewList.appendChild(item);
-        });
-    }
-
-    // ===== 导出 =====
-    function handleExportText() {
-        const p = Store.getCurrentProject();
-        if (!p) return;
-        const s = Planner.projectStats(p);
-        const text = Planner.exportText(p, s);
-        const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${p.name}_复习计划_${Planner.dateKey(new Date())}.txt`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        showToast('已导出文本');
-    }
-
-    // ===== 工具 =====
-    function openNewProjectModal() {
-        DOM.newProjectModal.classList.remove('hidden');
-        setTimeout(() => DOM.newProjectName.focus(), 50);
+    // ===== 通用 =====
+    function handleClearAll() {
+        if (!confirm('⚠ 这会清空所有项目、任务、打卡、激励语，无法恢复！确定继续吗？')) return;
+        if (!confirm('最后确认：真的要清空全部数据吗？')) return;
+        Store.clearAll();
+        location.reload();
     }
 
     function showToast(msg) {
@@ -634,11 +881,9 @@
         return div.innerHTML;
     }
 
-    // ===== 启动 =====
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', init);
     } else {
         init();
     }
-
 })();
