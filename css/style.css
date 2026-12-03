@@ -1334,6 +1334,13 @@ input, select, textarea { font-family: inherit; font-size: inherit; color: inher
     .header-right { justify-content: space-between; }
     .app-title { font-size: 1.25rem; text-align: center; }
 
+    /* 手机端：隐藏激励语相关按钮 + 散落标签 */
+    #btnRefreshQuotes,
+    #btnManageQuotes,
+    .home-quote {
+        display: none !important;
+    }
+
     /* 首页标题：强制单行，避免手机端断行 */
     .home-title {
         font-size: clamp(1.8rem, 10vw, 2.8rem);

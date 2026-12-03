@@ -535,7 +535,8 @@
             }
         });
 
-        // 7. 激励语散布
+        // 7. 激励语散布（手机端不渲染，只保留糖果特效）
+        if (window.innerWidth > 768) {
         const quotes = Store.getInspirations();
         // 随机抽取 6-9 条
         const count = Math.min(quotes.length, 6 + Math.floor(Math.random() * 4));
@@ -574,6 +575,7 @@
             if (pos.right !== undefined) span.style.right = pos.right;
             DOM.homeQuotes.appendChild(span);
         });
+        }
     }
 
     /** 基于背景色自动选择黑/白文字（简化：直接用深褐） */
