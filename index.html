@@ -60,10 +60,10 @@
             <div id="warnBox" class="warn-box hidden"></div>
         </section>
 
-        <!-- 进度看板 -->
+        <!-- 顶部总览：环形进度 + 汇总 -->
         <section class="card progress-card">
             <div class="card-header">
-                <h2 class="card-title">总进度</h2>
+                <h2 class="card-title">总览</h2>
             </div>
             <div class="progress-overview">
                 <div class="ring-wrapper">
@@ -73,7 +73,7 @@
                     </svg>
                     <div class="ring-center">
                         <span class="ring-percent" id="ringPercent">0%</span>
-                        <span class="ring-sub">完成率</span>
+                        <span class="ring-sub">整体完成率</span>
                     </div>
                 </div>
                 <div class="progress-summary">
@@ -93,7 +93,7 @@
             </div>
         </section>
 
-        <!-- 日历打卡 -->
+        <!-- 全局日历打卡 -->
         <section class="card calendar-card">
             <div class="card-header">
                 <h2 class="card-title">日历打卡</h2>
@@ -111,12 +111,13 @@
             </div>
         </section>
 
-        <!-- 任务列表 -->
-        <section class="card task-card">
+        <!-- ============ 看板视图 ============ -->
+        <section class="card board-card" id="boardCard">
             <div class="card-header">
-                <h2 class="card-title">任务列表</h2>
+                <h2 class="card-title">任务看板</h2>
                 <button id="btnAddTask" class="btn btn-primary">＋ 添加任务</button>
             </div>
+            <!-- 添加/编辑表单 -->
             <div class="task-form hidden" id="taskForm">
                 <div class="form-row">
                     <input type="text" id="taskName" placeholder="任务名称，如：背List 1-10">
@@ -137,36 +138,46 @@
                     <button id="btnCancelTask" class="btn btn-ghost">取消</button>
                 </div>
             </div>
-            <div class="task-list" id="taskList"></div>
+            <!-- 任务彩色卡片网格 -->
+            <div class="task-grid" id="taskGrid"></div>
             <div class="empty-hint hidden" id="emptyHint">
                 还没有任务哦，点击上方「添加任务」开始吧～
             </div>
         </section>
 
-        <!-- 番茄计时器 -->
-        <section class="card timer-card">
+        <!-- ============ 任务详情面板（点击卡片进入） ============ -->
+        <section class="card detail-card hidden" id="detailCard">
             <div class="card-header">
-                <h2 class="card-title">番茄计时器</h2>
-            </div>
-            <div class="timer-wrap">
-                <div class="timer-display" id="timerDisplay">25:00</div>
-                <div class="timer-task-pick">
-                    <label>正在做：</label>
-                    <select id="timerTaskSelect">
-                        <option value="">不关联任务</option>
-                    </select>
-                </div>
-                <div class="timer-controls">
-                    <button id="btnTimerStart" class="btn btn-primary">开始</button>
-                    <button id="btnTimerPause" class="btn btn-ghost" disabled>暂停</button>
-                    <button id="btnTimerReset" class="btn btn-ghost">重置</button>
-                </div>
-                <div class="timer-presets">
-                    <button class="preset" data-min="25">25分</button>
-                    <button class="preset" data-min="45">45分</button>
-                    <button class="preset" data-min="60">60分</button>
+                <button id="btnBackToBoard" class="btn btn-ghost">← 返回看板</button>
+                <div class="detail-actions">
+                    <button id="btnEditDetail" class="btn btn-ghost-sm">编辑任务</button>
+                    <button id="btnResetDetail" class="btn btn-danger-sm">重置打卡</button>
                 </div>
             </div>
+            <div class="detail-header" id="detailHeader">
+                <!-- 动态渲染任务名、难度、时长、备注 -->
+            </div>
+
+            <!-- 该任务的每日排布方案 -->
+            <div class="detail-section">
+                <h3 class="section-title">每日复习排布方案</h3>
+                <div class="daily-plan" id="detailDailyPlan"></div>
+            </div>
+
+            <!-- 该任务独立日历 + 打卡板 -->
+            <div class="detail-section">
+                <h3 class="section-title">打卡日历</h3>
+                <div class="detail-cal-nav">
+                    <button id="detCalPrev" class="btn btn-ghost-sm">‹</button>
+                    <span id="detCalTitle" class="cal-title">--</span>
+                    <button id="detCalNext" class="btn btn-ghost-sm">›</button>
+                </div>
+                <div class="calendar-grid" id="detailCalendarGrid"></div>
+                <p class="detail-cal-hint">点击日期可切换该任务的打卡状态</p>
+            </div>
+
+            <!-- 该任务完成统计 -->
+            <div class="detail-stats" id="detailStats"></div>
         </section>
 
         <!-- 难点复盘提示 -->
@@ -180,7 +191,7 @@
         <!-- 底部操作栏 -->
         <footer class="app-footer">
             <button id="btnExportText" class="btn btn-ghost">导出文本</button>
-            <button id="btnResetProject" class="btn btn-ghost">重置完成记录</button>
+            <button id="btnResetProject" class="btn btn-ghost">重置项目打卡</button>
             <button id="btnClearAll" class="btn btn-danger-sm">清空全部数据</button>
         </footer>
 
@@ -202,7 +213,6 @@
 
     <script src="js/store.js"></script>
     <script src="js/planner.js"></script>
-    <script src="js/timer.js"></script>
     <script src="js/app.js"></script>
 </body>
 </html>
