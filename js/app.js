@@ -448,9 +448,9 @@
         }
 
         // 1. 漂浮糖果气泡 —— 3×4 网格，避开中心标题区，颜色避开粉橙
-        // 标题大约在视口 top 42%-58%, left 30%-70%，跳过这块
-        const BUBBLE_SAFE_LEFT = 30, BUBBLE_SAFE_RIGHT = 70;
-        const BUBBLE_SAFE_TOP = 40, BUBBLE_SAFE_BOTTOM = 60;
+        // 标题大约在视口 top 42%-58%, left 30%-70%，跳过这块并留 float 安全余量
+        const BUBBLE_SAFE_LEFT = 25, BUBBLE_SAFE_RIGHT = 75;
+        const BUBBLE_SAFE_TOP = 35, BUBBLE_SAFE_BOTTOM = 65;
         // 气泡专用色池：去掉粉/橙/玫瑰焦糖，只用黄+绿+蓝+紫
         const bubbleColors = colors.filter(c =>
             !/F4A7B9|FFC9D9|FFD6C0|F5C6E0|FFE0B5|FFE4A3|FFCBA4|F5D0D0|F5E0C8|F0D8E8|F5F0D8/i.test(c)
@@ -476,7 +476,7 @@
 
         // 2. 呼吸光晕 —— 2×2 网格，避开中心标题区
         const pulsePositions = [...gridJitter(2, 2, 18)].filter(p =>
-            !(p.left > 35 && p.left < 65 && p.top > 38 && p.top < 62)
+            !(p.left > 30 && p.left < 70 && p.top > 32 && p.top < 68)
         );
         for (let i = 0; i < pulsePositions.length; i++) {
             const p = document.createElement('div');
