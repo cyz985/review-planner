@@ -1280,52 +1280,6 @@ input, select, textarea { font-family: inherit; font-size: inherit; color: inher
 #noteHours::placeholder { color: rgba(139, 107, 72, 0.4); font-weight: 400; }
 .note-hours-unit { font-size: 0.9rem; }
 
-/* 打卡弹窗内的待办勾选 */
-.note-todo-picks {
-    margin: 0 0 12px 14px;
-    max-height: 150px;
-    overflow-y: auto;
-    position: relative;
-    z-index: 1;
-}
-.note-picks-title {
-    font-size: 0.76rem;
-    color: #A08870;
-    margin-bottom: 6px;
-}
-.note-picks-empty {
-    font-size: 0.78rem;
-    color: #B9A895;
-    padding: 4px 0;
-}
-.note-pick {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 8px;
-    margin-bottom: 4px;
-    border-radius: 7px;
-    background: rgba(255, 255, 255, 0.5);
-    cursor: pointer;
-    font-size: 0.85rem;
-    color: #5B4636;
-    transition: background 0.15s;
-}
-.note-pick:hover { background: rgba(255, 255, 255, 0.85); }
-.note-pick-box {
-    flex: 0 0 16px;
-    width: 16px; height: 16px;
-    border-radius: 50%;
-    border: 1.5px solid #C9A98C;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 0.7rem;
-    color: #fff;
-    background: transparent;
-}
-.note-pick.done .note-pick-box { background: var(--color-primary); border-color: var(--color-primary); }
-.note-pick.done .note-pick-text { text-decoration: line-through; color: #A89A8C; }
-.note-pick-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
 .note-paper-footer {
     display: flex;
     justify-content: space-between;

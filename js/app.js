@@ -130,7 +130,6 @@
             noteModal: getEl('noteModal'),
             noteDateLabel: getEl('noteDateLabel'),
             noteHours: getEl('noteHours'),
-            noteTodoPicks: getEl('noteTodoPicks'),
             noteTextarea: getEl('noteTextarea'),
             noteContext: getEl('noteContext'),
             btnNoteSave: getEl('btnNoteSave'),
@@ -366,12 +365,7 @@
         DOM.btnNoteDelete.addEventListener('click', () => deleteCurrentNote());
         DOM.btnNoteClose.addEventListener('click', () => closeNoteModal());
         DOM.noteModal.addEventListener('click', e => {
-            if (e.target === DOM.noteModal) { closeNoteModal(); return; }
-            const pick = e.target.closest('.note-pick');
-            if (pick && DOM.noteTodoPicks.contains(pick)) {
-                Store.toggleProjectTodo(pick.dataset.id);
-                renderNoteTodoPicks();
-            }
+            if (e.target === DOM.noteModal) closeNoteModal();
         });
     }
 
@@ -886,36 +880,11 @@
         DOM.noteDateLabel.textContent = `${date}  ${weekNames[d.getDay()]}`;
 
         DOM.noteTextarea.value = existingText;
-        renderNoteTodoPicks();
         DOM.noteModal.classList.remove('hidden');
         setTimeout(() => {
             DOM.noteHours.focus();
             DOM.noteTextarea.scrollTop = 0;
         }, 50);
-    }
-
-    // 打卡弹窗内：勾选今天完成的部分（直接推进进度）
-    function renderNoteTodoPicks() {
-        const box = DOM.noteTodoPicks;
-        if (!box) return;
-        if (noteState.mode !== 'project') {
-            box.innerHTML = '';
-            box.classList.add('hidden');
-            return;
-        }
-        const todos = Store.getProjectTodos();
-        box.classList.remove('hidden');
-        if (!todos.length) {
-            box.innerHTML = '<div class="note-picks-empty">还没有待办，可先去下面添加</div>';
-            return;
-        }
-        box.innerHTML = '<div class="note-picks-title">今天完成的部分（勾选后进度实时增加）</div>' +
-            todos.map(t => `
-                <div class="note-pick ${t.done ? 'done' : ''}" data-id="${t.id}">
-                    <span class="note-pick-box">${t.done ? '✓' : ''}</span>
-                    <span class="note-pick-text">${escapeHTML(t.text)}</span>
-                </div>
-            `).join('');
     }
 
     function saveCurrentNote() {
