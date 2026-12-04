@@ -38,7 +38,6 @@
                     <button class="btn-home-primary" id="btnEnter">开始学习 →</button>
                     <button class="btn-home-ghost" id="btnRefreshQuotes">换一批激励语</button>
                     <button class="btn-home-ghost" id="btnManageQuotes">管理激励语</button>
-                    <button class="btn-home-ghost hidden" id="btnInstallApp">📲 安装 App</button>
                 </div>
             </div>
 
@@ -249,34 +248,13 @@
     <script src="js/supabase-client.js"></script>
     <script src="js/app.js"></script>
 
-    <!-- PWA：注册 Service Worker + 安装提示 -->
+    <!-- PWA：注册 Service Worker -->
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('sw.js').catch(() => {});
             });
         }
-        // 安卓 Chrome / Edge 安装提示
-        let deferredInstallPrompt = null;
-        window.addEventListener('beforeinstallprompt', (e) => {
-            e.preventDefault();
-            deferredInstallPrompt = e;
-            const btn = document.getElementById('btnInstallApp');
-            if (btn) btn.classList.remove('hidden');
-        });
-        window.addEventListener('appinstalled', () => {
-            deferredInstallPrompt = null;
-            const btn = document.getElementById('btnInstallApp');
-            if (btn) btn.classList.add('hidden');
-        });
-        document.addEventListener('click', async (e) => {
-            if (e.target.id !== 'btnInstallApp') return;
-            if (!deferredInstallPrompt) return;
-            deferredInstallPrompt.prompt();
-            await deferredInstallPrompt.userChoice;
-            deferredInstallPrompt = null;
-            e.target.classList.add('hidden');
-        });
     </script>
 </body>
 </html>
