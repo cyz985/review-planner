@@ -126,10 +126,11 @@
             btnExportText: getEl('btnExportText'),
             btnResetProject: getEl('btnResetProject'),
             btnClearAll: getEl('btnClearAll'),
-            // 便签弹窗 + 贴纸板
-            projectNoteBoard: getEl('projectNoteBoard'),
+            // 打卡记录弹窗
             noteModal: getEl('noteModal'),
             noteDateLabel: getEl('noteDateLabel'),
+            noteHours: getEl('noteHours'),
+            noteTodoPicks: getEl('noteTodoPicks'),
             noteTextarea: getEl('noteTextarea'),
             noteContext: getEl('noteContext'),
             btnNoteSave: getEl('btnNoteSave'),
@@ -303,6 +304,10 @@
         });
 
         // 项目总待办
+        function refreshDetailStats() {
+            renderStats();
+            renderProgress();
+        }
         function handleAddTodo() {
             const val = DOM.todoInput.value.trim();
             if (!val) { DOM.todoInput.focus(); return; }
@@ -310,6 +315,7 @@
             DOM.todoInput.value = '';
             DOM.todoDue.value = '';
             renderTodoList();
+            refreshDetailStats();
         }
         DOM.btnTodoAdd.addEventListener('click', handleAddTodo);
         DOM.todoInput.addEventListener('keydown', e => {
@@ -322,9 +328,11 @@
             if (e.target.classList.contains('todo-check')) {
                 Store.toggleProjectTodo(id);
                 renderTodoList();
+                refreshDetailStats();
             } else if (e.target.classList.contains('todo-del')) {
                 Store.deleteProjectTodo(id);
                 renderTodoList();
+                refreshDetailStats();
             }
         });
 
@@ -358,7 +366,12 @@
         DOM.btnNoteDelete.addEventListener('click', () => deleteCurrentNote());
         DOM.btnNoteClose.addEventListener('click', () => closeNoteModal());
         DOM.noteModal.addEventListener('click', e => {
-            if (e.target === DOM.noteModal) closeNoteModal();
+            if (e.target === DOM.noteModal) { closeNoteModal(); return; }
+            const pick = e.target.closest('.note-pick');
+            if (pick && DOM.noteTodoPicks.contains(pick)) {
+                Store.toggleProjectTodo(pick.dataset.id);
+                renderNoteTodoPicks();
+            }
         });
     }
 
@@ -637,7 +650,6 @@
             const color = Store.getCandyColor(p.colorIndex);
             const s = Planner.projectStats(p);
             const days = !isFinite(s.daysLeft) ? '—' : (s.daysLeft + '天');
-            const estHours = (p.tasks || []).reduce((acc, t) => acc + (t.estimatedHours || 0), 0);
 
             const card = document.createElement('div');
             card.className = 'project-card';
@@ -658,8 +670,8 @@
                         <div class="project-card-stat-value">${days}</div>
                     </div>
                     <div class="project-card-stat">
-                        <div class="project-card-stat-label">子任务</div>
-                        <div class="project-card-stat-value">${p.tasks.length}</div>
+                        <div class="project-card-stat-label">待办</div>
+                        <div class="project-card-stat-value">${s.doneTodos}/${s.totalTodos}</div>
                     </div>
                     <div class="project-card-stat">
                         <div class="project-card-stat-label">已打卡</div>
@@ -670,7 +682,7 @@
                     <div class="project-card-bar-fill" style="width:${s.percent}%"></div>
                 </div>
                 <div class="project-card-footer">
-                    <span>截止：${p.deadline || '未设'} · ${estHours.toFixed(1)}h</span>
+                    <span>截止：${p.deadline || '未设'} · 待办剩 ${s.remainTodos} 条</span>
                     <span class="pct">${s.percent}%</span>
                 </div>
             `;
@@ -763,11 +775,12 @@
         const s = Planner.projectStats(p);
         if (!s) return;
         DOM.statDaysLeft.textContent = !isFinite(s.daysLeft) ? '未设截止' : s.daysLeft + '天';
-        DOM.statHoursLeft.textContent = Planner.fmtHours(s.remainHours);
-        DOM.statDailyNeed.textContent = s.dailyNeed === null ? '--' : Planner.fmtHours(s.dailyNeed);
+        DOM.statHoursLeft.textContent = Planner.fmtHours(s.doneHours);
+        DOM.statDailyNeed.textContent = s.remainTodos + ' 条';
         DOM.statStreak.textContent = s.streak + '天';
-        if (s.overloaded) {
-            DOM.warnBox.textContent = `任务量超支啦！日均需 ${Planner.fmtHours(s.dailyNeed)}，但每天只有 ${s.dailyHours}h`;
+
+        if (s.overdueTodos > 0) {
+            DOM.warnBox.textContent = `有 ${s.overdueTodos} 条待办已过目标日期，加油补上～`;
             DOM.warnBox.classList.remove('hidden');
         } else {
             DOM.warnBox.classList.add('hidden');
@@ -785,8 +798,8 @@
         DOM.ringFg.style.strokeDashoffset = offset.toFixed(1);
         DOM.ringPercent.textContent = s.percent + '%';
         DOM.sumDone.textContent = Planner.fmtHours(s.doneHours);
-        DOM.sumRemain.textContent = Planner.fmtHours(s.remainHours);
-        DOM.sumTask.textContent = `${s.doneCount} / ${s.taskCount}`;
+        DOM.sumRemain.textContent = s.remainTodos + ' 条';
+        DOM.sumTask.textContent = `${s.doneTodos} / ${s.totalTodos}`;
     }
 
     function renderCalendar() {
@@ -794,6 +807,7 @@
         const merged = p ? Planner.mergeTaskCheckIns(p) : {};
         const plan = p ? Planner.buildDailyPlan(p) : {};
         const projectNotes = p && p.notes ? p.notes : {};
+        const progressLog = p && p.progressLog ? p.progressLog : {};
         const cells = Planner.buildCalendar(state.calYear, state.calMonth, merged, plan);
         DOM.calTitle.textContent = `${state.calYear}年 ${state.calMonth + 1}月`;
 
@@ -822,11 +836,17 @@
                     dot.className = 'dot-indicator';
                     el.appendChild(dot);
                 }
+                // 当天实际学习时长（实时记录）
+                const h = Number(progressLog[c.key]) || 0;
+                if (h > 0) {
+                    const tag = document.createElement('i');
+                    tag.className = 'day-hours';
+                    tag.textContent = (h % 1 === 0 ? h : h.toFixed(1)) + 'h';
+                    el.appendChild(tag);
+                }
             }
             DOM.calendarGrid.appendChild(el);
         });
-        // 便签贴纸板
-        renderProjectNoteBoard();
     }
 
 
@@ -839,35 +859,25 @@
     }
 
     // ===== 便签弹窗 =====
+    // ===== 打卡弹窗（学习时长 + 便签，点击日期打开） =====
     function openNoteModal(mode, date, taskId) {
         noteState.open = true;
         noteState.mode = mode;
         noteState.date = date;
         noteState.taskId = taskId;
 
-        // 自动把这天打卡（便签 = 打卡）
-        if (mode === 'task' && taskId) {
-            // 打/不打？ 便签保存时自动把这天标记为打卡，这里确保 checkIns[date] = true
-            const p = Store.getCurrentProject();
-            const t = p && p.tasks.find(x => x.id === taskId);
-            if (t) {
-                if (!t.checkIns) t.checkIns = {};
-                t.checkIns[date] = true;
-                // 同时把项目级便签"项目总打卡"里也补上这个日期（合并后项目全局也显示这一天有打卡）
-                Store.save(Store.ensureLoaded());
-            }
-        }
-
-        // 读取现有便签（若有）
+        // 读取已有记录（便签 + 时长）
         let existingText = '';
         if (mode === 'project') {
             existingText = Store.getProjectNote(date);
-            DOM.noteContext.textContent = '项目便签';
+            DOM.noteHours.value = Store.getProjectProgress(date) || '';
+            DOM.noteContext.textContent = '每日打卡';
         } else {
             existingText = Store.getTaskNote(taskId, date);
+            DOM.noteHours.value = '';
             const p = Store.getCurrentProject();
             const t = p && p.tasks.find(x => x.id === taskId);
-            DOM.noteContext.textContent = '任务便签 · ' + (t ? t.name : '');
+            DOM.noteContext.textContent = '任务打卡 · ' + (t ? t.name : '');
         }
 
         // 日期标签美化
@@ -876,32 +886,59 @@
         DOM.noteDateLabel.textContent = `${date}  ${weekNames[d.getDay()]}`;
 
         DOM.noteTextarea.value = existingText;
+        renderNoteTodoPicks();
         DOM.noteModal.classList.remove('hidden');
-        // 滚动 textarea 到顶部
         setTimeout(() => {
-            DOM.noteTextarea.focus();
+            DOM.noteHours.focus();
             DOM.noteTextarea.scrollTop = 0;
         }, 50);
     }
 
+    // 打卡弹窗内：勾选今天完成的部分（直接推进进度）
+    function renderNoteTodoPicks() {
+        const box = DOM.noteTodoPicks;
+        if (!box) return;
+        if (noteState.mode !== 'project') {
+            box.innerHTML = '';
+            box.classList.add('hidden');
+            return;
+        }
+        const todos = Store.getProjectTodos();
+        box.classList.remove('hidden');
+        if (!todos.length) {
+            box.innerHTML = '<div class="note-picks-empty">还没有待办，可先去下面添加</div>';
+            return;
+        }
+        box.innerHTML = '<div class="note-picks-title">今天完成的部分（勾选后进度实时增加）</div>' +
+            todos.map(t => `
+                <div class="note-pick ${t.done ? 'done' : ''}" data-id="${t.id}">
+                    <span class="note-pick-box">${t.done ? '✓' : ''}</span>
+                    <span class="note-pick-text">${escapeHTML(t.text)}</span>
+                </div>
+            `).join('');
+    }
+
     function saveCurrentNote() {
         const text = DOM.noteTextarea.value;
+        const hours = Number(DOM.noteHours.value) || 0;
         if (noteState.mode === 'project') {
+            Store.setProjectProgress(noteState.date, hours);
             Store.setProjectNote(noteState.date, text);
         } else {
             Store.setTaskNote(noteState.taskId, noteState.date, text);
         }
         closeNoteModal();
-        // 刷新
         if (state.view === 'detail') {
             renderAllOnDetail();
         }
-        showToast(text.trim() ? '便签已保存' : '已清空便签');
+        const hasRecord = text.trim() || hours > 0;
+        showToast(hasRecord ? `已记录${hours > 0 ? ' ' + hours + ' 小时' : ''}` : '已清空记录');
     }
 
     function deleteCurrentNote() {
-        if (!confirm('确定清空这条便签吗？')) return;
+        if (!confirm('确定清空这一天的打卡记录吗？')) return;
         if (noteState.mode === 'project') {
+            Store.setProjectProgress(noteState.date, 0);
             Store.setProjectNote(noteState.date, '');
         } else {
             Store.setTaskNote(noteState.taskId, noteState.date, '');
@@ -914,59 +951,12 @@
     function closeNoteModal() {
         DOM.noteModal.classList.add('hidden');
         noteState.open = false;
-    }
-
-    // ===== 项目级便签贴纸板（渲染当月便签） =====
-    function renderProjectNoteBoard() {
-        const p = Store.getCurrentProject();
-        if (!p || !p.notes) { DOM.projectNoteBoard.classList.add('hidden'); return; }
-
-        // 过滤当月的便签
-        const year = state.calYear;
-        const month = state.calMonth;
-        const inMonth = [];
-        Object.keys(p.notes).forEach(date => {
-            const d = new Date(date + 'T00:00:00');
-            if (d.getFullYear() === year && d.getMonth() === month) {
-                inMonth.push({ date, text: p.notes[date], sortKey: d.getTime() });
-            }
-        });
-        inMonth.sort((a, b) => a.sortKey - b.sortKey);
-
-        if (!inMonth.length) {
-            DOM.projectNoteBoard.classList.add('hidden');
-            return;
+        // 弹窗里可能勾选了待办，关闭时同步刷新详情
+        if (state.view === 'detail') {
+            renderTodoList();
+            renderStats();
+            renderProgress();
         }
-        DOM.projectNoteBoard.classList.remove('hidden');
-
-        // 6 种柔和便签纸色
-        const PAPER_COLORS = ['#FFF9D9', '#FFE9E9', '#E9F3FF', '#E9FFE9', '#F3E9FF', '#FFE9F3'];
-
-        DOM.projectNoteBoard.innerHTML = `
-            <div class="note-board-title">📌 本月便签（${inMonth.length} 张）</div>
-            <div class="note-board-wrapper"></div>
-        `;
-        const wrapper = DOM.projectNoteBoard.querySelector('.note-board-wrapper');
-
-        inMonth.forEach((item, idx) => {
-            const paperColor = PAPER_COLORS[idx % PAPER_COLORS.length];
-            const rotate = (Math.random() * 6 - 3).toFixed(2);
-            const div = document.createElement('div');
-            div.className = 'sticky-note';
-            div.style.background = paperColor;
-            div.style.transform = `rotate(${rotate}deg)`;
-            div.innerHTML = `
-                <div class="sn-tape"></div>
-                <div class="sn-date">${item.date.slice(5)}</div>
-                <div class="sn-text"></div>
-            `;
-            // text 用 textContent 确保安全
-            div.querySelector('.sn-text').textContent = item.text;
-            div.addEventListener('click', () => {
-                openNoteModal('project', item.date, null);
-            });
-            wrapper.appendChild(div);
-        });
     }
 
     function showToast(msg) {

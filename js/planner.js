@@ -19,6 +19,7 @@ const Planner = (function () {
     /** 格式化小时数 */
     function fmtHours(h) {
         if (!isFinite(h)) return '--';
+        if (h <= 0) return '0h';
         if (h < 1) return Math.round(h * 60) + '分';
         return h.toFixed(1) + 'h';
     }
@@ -43,6 +44,10 @@ const Planner = (function () {
         });
         // 项目级 notes 里的日期也视为"有学习记录"
         Object.keys((project && project.notes) || {}).forEach(k => {
+            merged[k] = true;
+        });
+        // 打卡时填写的实际学习时长同样算作打卡
+        Object.keys((project && project.progressLog) || {}).forEach(k => {
             merged[k] = true;
         });
         return merged;
@@ -71,45 +76,46 @@ const Planner = (function () {
     }
 
     // ====== 项目级统计 ======
+    // 进度口径（全部来自真实记录，不做任何按天数/预估的自动折算）：
+    //   完成百分比 = 已勾选完成的待办 / 待办总数
+    //   累计学习   = 打卡时手动填写的实际学习时长之和
     function projectStats(project) {
         if (!project) return null;
         const tasks = project.tasks || [];
-        let totalHours = 0;
+        const todos = project.todos || [];
+
+        const totalTodos = todos.length;
+        const doneTodos = todos.filter(t => t.done).length;
+        const remainTodos = totalTodos - doneTodos;
+
+        // 实际学习时长累计
         let doneHours = 0;
-        let doneCount = 0;
-        tasks.forEach(t => {
-            totalHours += t.estimatedHours || 0;
-            // 新版：completedHours 基于打卡天数自动折算，旧版兼容：如果有 completedHours 优先用
-            const est = t.estimatedHours || 0;
-            // 计算方式：打卡天数 × (est / 7)，不超过 est
-            const checkDays = Object.keys(t.checkIns || {}).length;
-            const perDayHours = est > 0 ? Math.max(est / 7, 0.1) : 0;
-            const autoHours = Math.min(est, checkDays * perDayHours);
-            const ch = autoHours;
-            t.completedHours = ch;  // 顺便写回（幂等）
-            doneHours += ch;
-            if (t.done || (est > 0 && ch >= est)) doneCount++;
+        const progressLog = project.progressLog || {};
+        Object.keys(progressLog).forEach(k => {
+            const h = Number(progressLog[k]);
+            if (isFinite(h) && h > 0) doneHours += h;
         });
 
-        const remainHours = Math.max(0, totalHours - doneHours);
+        // 逾期未完成待办
+        const todayKey = dateKey(new Date());
+        const overdueTodos = todos.filter(t => !t.done && t.due && t.due < todayKey).length;
+
         const days = daysLeft(project.deadline);
         const dailyHours = Number(project.dailyHours) || 0;
 
-        let dailyNeed = null;
-        let overloaded = false;
-        if (days > 0 && dailyHours > 0) {
-            dailyNeed = remainHours / days;
-            overloaded = dailyNeed > dailyHours * 1.01;
-        }
-        const percent = totalHours > 0 ? Math.round((doneHours / totalHours) * 100) : 0;
+        // 剩余时长估算：剩余待办 × 每天可用时长 / 进度——不再伪造，直接给剩余待办数
+        const percent = totalTodos > 0 ? Math.round((doneTodos / totalTodos) * 100) : 0;
         const merged = mergeTaskCheckIns(project);
         const streak = calcStreak(merged);
 
         return {
-            totalHours, doneHours, remainHours,
-            daysLeft: days, dailyHours, dailyNeed, overloaded,
-            percent, doneCount, taskCount: tasks.length, streak,
-            globalCheckIns: merged
+            totalTodos, doneTodos, remainTodos, overdueTodos,
+            doneHours,
+            daysLeft: days, dailyHours,
+            percent, streak,
+            doneCount: doneTodos, taskCount: totalTodos,
+            globalCheckIns: merged,
+            hasTasks: tasks.length > 0
         };
     }
 
@@ -120,16 +126,15 @@ const Planner = (function () {
         if (!t) return null;
         const est = t.estimatedHours || 0;
         const checkDays = Object.keys(t.checkIns || {}).length;
-        const perDayHours = est > 0 ? Math.max(est / 7, 0.1) : 0;
-        const doneHours = Math.min(est, checkDays * perDayHours);
-        const remainHours = Math.max(0, est - doneHours);
-        const percent = est > 0 ? Math.round((doneHours / est) * 100) : 0;
+        // 不再按打卡天数自动折算完成度，只认手动标记完成
+        const percent = t.done ? 100 : 0;
+        const doneHours = 0;
         const streak = calcStreak(t.checkIns || {});
         return {
             task: t,
-            est, doneHours, remainHours,
+            est, doneHours, remainHours: est,
             checkDays, percent, streak,
-            perDayHours
+            perDayHours: 0
         };
     }
 
@@ -273,14 +278,19 @@ const Planner = (function () {
         lines.push('');
         if (stats) {
             lines.push(`--- 进度概览 ---`);
-            lines.push(`总进度：${stats.percent}%（${fmtHours(stats.doneHours)} / ${fmtHours(stats.totalHours)}）`);
+            lines.push(`总进度：${stats.percent}%（待办 ${stats.doneTodos} / ${stats.totalTodos}）`);
             lines.push(`剩余天数：${stats.daysLeft === Infinity ? '未设截止' : stats.daysLeft + '天'}`);
-            lines.push(`剩余时长：${fmtHours(stats.remainHours)}`);
-            if (stats.dailyNeed !== null) {
-                lines.push(`日均需学：${fmtHours(stats.dailyNeed)} / 可用 ${fmtHours(stats.dailyHours)}`);
-            }
-            lines.push(`任务完成：${stats.doneCount} / ${stats.taskCount}`);
+            lines.push(`累计学习：${fmtHours(stats.doneHours)}（打卡实时累计）`);
+            lines.push(`剩余待办：${stats.remainTodos} 条`);
             lines.push(`连续打卡：${stats.streak} 天`);
+            lines.push('');
+        }
+        const todos = project.todos || [];
+        if (todos.length) {
+            lines.push(`--- 待办清单 ---`);
+            todos.forEach((td, i) => {
+                lines.push(`${i + 1}. ${td.done ? '✓' : '○'} ${td.text}${td.due ? '  截止 ' + td.due : ''}`);
+            });
             lines.push('');
         }
         lines.push(`--- 任务列表 ---`);

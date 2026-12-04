@@ -120,8 +120,8 @@
                 </div>
                 <div class="stats-row">
                     <div class="stat-item"><span class="stat-label">剩余天数</span><span class="stat-value" id="statDaysLeft">--</span></div>
-                    <div class="stat-item"><span class="stat-label">剩余总时长</span><span class="stat-value" id="statHoursLeft">--</span></div>
-                    <div class="stat-item"><span class="stat-label">日均需学习</span><span class="stat-value" id="statDailyNeed">--</span></div>
+                    <div class="stat-item"><span class="stat-label">累计学习</span><span class="stat-value" id="statHoursLeft">--</span></div>
+                    <div class="stat-item"><span class="stat-label">剩余待办</span><span class="stat-value" id="statDailyNeed">--</span></div>
                     <div class="stat-item"><span class="stat-label">连续打卡</span><span class="stat-value" id="statStreak">--</span></div>
                 </div>
                 <div id="warnBox" class="warn-box hidden"></div>
@@ -142,9 +142,9 @@
                         </div>
                     </div>
                     <div class="progress-summary">
-                        <div class="summary-item"><span class="summary-label">已完成时长</span><span class="summary-value" id="sumDone">0h</span></div>
-                        <div class="summary-item"><span class="summary-label">剩余时长</span><span class="summary-value" id="sumRemain">0h</span></div>
-                        <div class="summary-item"><span class="summary-label">任务完成</span><span class="summary-value" id="sumTask">0 / 0</span></div>
+                        <div class="summary-item"><span class="summary-label">累计学习</span><span class="summary-value" id="sumDone">0h</span></div>
+                        <div class="summary-item"><span class="summary-label">剩余待办</span><span class="summary-value" id="sumRemain">0</span></div>
+                        <div class="summary-item"><span class="summary-label">待办完成</span><span class="summary-value" id="sumTask">0 / 0</span></div>
                     </div>
                 </div>
             </section>
@@ -160,7 +160,7 @@
                     </div>
                 </div>
                 <div class="cal-hint-bar">
-                    <span class="cal-hint-text">👆 点击任意日期即可打卡 / 写便签</span>
+                    <span class="cal-hint-text">👆 点击日期打卡，记录当天学习时长和便签</span>
                     <button class="btn-today-checkin" id="btnTodayCheckin">🎯 打卡今天</button>
                 </div>
                 <div class="calendar-grid" id="calendarGrid"></div>
@@ -170,8 +170,6 @@
                     <span class="legend-item"><i class="dot dot-today"></i>今天</span>
                     <span class="legend-item"><i class="dot dot-note"></i>有便签</span>
                 </div>
-                <!-- 当月便签贴纸区 -->
-                <div class="note-board hidden" id="projectNoteBoard"></div>
             </section>
 
             <!-- 项目总待办（每条一个目标日期） -->
@@ -221,12 +219,18 @@
                     <div class="note-paper-corner top-right"></div>
                     <div class="note-paper-tape"></div>
                     <div class="note-paper-date" id="noteDateLabel">--</div>
-                    <textarea id="noteTextarea" placeholder="今天有什么想记下的感受？这道题怎么做的？哪里卡住了？"></textarea>
+                    <div class="note-hours-row">
+                        <span class="note-hours-label">今天实际学习</span>
+                        <input type="number" id="noteHours" min="0" max="24" step="0.5" placeholder="0">
+                        <span class="note-hours-unit">小时</span>
+                    </div>
+                    <div class="note-todo-picks" id="noteTodoPicks"></div>
+                    <textarea id="noteTextarea" placeholder="今天学了什么？哪里卡住了？（选填）"></textarea>
                     <div class="note-paper-footer">
-                        <span id="noteContext">项目便签</span>
+                        <span id="noteContext">打卡记录</span>
                         <div class="modal-actions">
                             <button class="btn btn-ghost" id="btnNoteDelete">清空</button>
-                            <button class="btn btn-primary" id="btnNoteSave">保存便签</button>
+                            <button class="btn btn-primary" id="btnNoteSave">保存打卡</button>
                             <button class="btn btn-ghost" id="btnNoteClose">关闭</button>
                         </div>
                     </div>

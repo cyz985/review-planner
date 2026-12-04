@@ -72,6 +72,7 @@ const Store = (function () {
             tasks: [],
             notes: {},          // 项目级每日便签 { 'YYYY-MM-DD': text }
             todos: [],          // 项目总待办 [{ id, text, due: 'YYYY-MM-DD'|'', done: bool }]
+            progressLog: {},    // 每日实际学习时长 { 'YYYY-MM-DD': 小时数 }（打卡时手动填写）
             createdAt: Date.now()
         };
     }
@@ -97,6 +98,7 @@ const Store = (function () {
             if (typeof p.colorIndex !== 'number') p.colorIndex = idx % CANDY_COLORS.length;
             if (!p.notes) p.notes = {};
             if (!Array.isArray(p.todos)) p.todos = [];
+            if (!p.progressLog || typeof p.progressLog !== 'object') p.progressLog = {};
         });
     }
 
@@ -116,6 +118,8 @@ const Store = (function () {
                     dailyHours: p.dailyHours || 2,
                     colorIndex: pIdx % CANDY_COLORS.length,
                     notes: p.notes || {},
+                    todos: Array.isArray(p.todos) ? p.todos : [],
+                    progressLog: (p.progressLog && typeof p.progressLog === 'object') ? p.progressLog : {},
                     tasks: (p.tasks || []).map((t, idx) => {
                         const fromHistory = (t.history || []).reduce((acc, h) => {
                             if (h && h.date) acc[h.date] = true;
@@ -360,7 +364,24 @@ const Store = (function () {
         if (!p) return;
         p.tasks.forEach(t => { t.checkIns = {}; t.done = false; t.completedHours = 0; t.dailyNotes = {}; t.dailyTodos = {}; });
         p.notes = {};
+        p.progressLog = {};
         save(ensureLoaded());
+    }
+
+    // ====== 每日实际学习时长（实时记录，不用估算） ======
+    function setProjectProgress(dateStr, hours) {
+        const p = getCurrentProject();
+        if (!p) return;
+        if (!p.progressLog) p.progressLog = {};
+        const h = Number(hours);
+        if (isFinite(h) && h > 0) p.progressLog[dateStr] = Math.round(h * 100) / 100;
+        else delete p.progressLog[dateStr];
+        save(ensureLoaded());
+    }
+    function getProjectProgress(dateStr) {
+        const p = getCurrentProject();
+        if (!p || !p.progressLog) return 0;
+        return Number(p.progressLog[dateStr]) || 0;
     }
 
     // ====== 便签：项目级 / 任务级 ======
@@ -466,6 +487,7 @@ const Store = (function () {
         toggleTaskCheckIn, resetTaskCheckIns, resetProjectProgress,
         setProjectNote, getProjectNote,
         setTaskNote, getTaskNote,
+        setProjectProgress, getProjectProgress,
         getProjectTodos, addProjectTodo, toggleProjectTodo, deleteProjectTodo,
         getInspirations, addInspiration, deleteInspiration, updateInspiration,
         clearAll, exportJSON, getCandyColor, getCandyColors, todayStr
