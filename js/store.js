@@ -165,11 +165,8 @@ const Store = (function () {
                         return data;
                     }
                 }
+                // 全新用户：返回空数据，不再自动塞示例项目（避免每次打开都冒出来）
                 const data = defaultData();
-                const demo = defaultProject('示例项目');
-                demo.examName = '我的目标考试';
-                data.projects.push(demo);
-                data.currentProjectId = demo.id;
                 save(data);
                 return data;
             }
