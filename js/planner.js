@@ -103,14 +103,36 @@ const Planner = (function () {
         const days = daysLeft(project.deadline);
         const dailyHours = Number(project.dailyHours) || 0;
 
-        // 剩余时长估算：剩余待办 × 每天可用时长 / 进度——不再伪造，直接给剩余待办数
-        const percent = totalTodos > 0 ? Math.round((doneTodos / totalTodos) * 100) : 0;
+        // 预计总学习时长（固定分母：创建日→截止日 总天数 × 每日时长，不随"今天"变化）
+        let plannedHours = 0;
+        if (project.deadline && project.createdAt && dailyHours > 0) {
+            const created = new Date(project.createdAt);
+            const dl = new Date(project.deadline + 'T00:00:00');
+            if (isFinite(created.getTime()) && isFinite(dl.getTime())) {
+                const totalDays = Math.max(1, Math.round((dl - created) / 86400000));
+                plannedHours = totalDays * dailyHours;
+            }
+        }
+        const studyRate = plannedHours > 0 ? Math.min(100, (doneHours / plannedHours) * 100) : null;
+        const todoRate = totalTodos > 0 ? (doneTodos / totalTodos) * 100 : null;
+
+        // 完成率 = 学习投入 60% + 待办完成 40%（打卡学习稳步推动，不学不涨，也不会暴涨）
+        let percent;
+        if (studyRate !== null && todoRate !== null) {
+            percent = Math.round(studyRate * 0.6 + todoRate * 0.4);
+        } else if (studyRate !== null) {
+            percent = Math.round(studyRate);
+        } else if (todoRate !== null) {
+            percent = Math.round(todoRate);
+        } else {
+            percent = 0;
+        }
         const merged = mergeTaskCheckIns(project);
         const streak = calcStreak(merged);
 
         return {
             totalTodos, doneTodos, remainTodos, overdueTodos,
-            doneHours,
+            doneHours, plannedHours, studyRate, todoRate,
             daysLeft: days, dailyHours,
             percent, streak,
             doneCount: doneTodos, taskCount: totalTodos,

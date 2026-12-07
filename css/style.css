@@ -690,6 +690,13 @@ input, select, textarea { font-family: inherit; font-size: inherit; color: inher
 }
 .ring-percent { font-family: var(--font-kai); font-size: 1.8rem; font-weight: 600; color: var(--color-primary-dark); display: block; }
 .ring-sub { font-size: 0.72rem; color: var(--color-text-secondary); }
+.ring-breakdown {
+    margin-top: 10px;
+    font-size: 0.75rem;
+    color: #A08870;
+    text-align: center;
+    letter-spacing: 0.3px;
+}
 .progress-summary { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .summary-item {
     background: linear-gradient(135deg, #FFF5EE, #FFFFFF);
