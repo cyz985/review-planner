@@ -109,7 +109,6 @@
             warnBox: getEl('warnBox'),
             ringFg: getEl('ringFg'),
             ringPercent: getEl('ringPercent'),
-            ringBreakdown: getEl('ringBreakdown'),
             sumDone: getEl('sumDone'),
             sumRemain: getEl('sumRemain'),
             sumTask: getEl('sumTask'),
@@ -795,15 +794,6 @@
         DOM.sumDone.textContent = Planner.fmtHours(s.doneHours);
         DOM.sumRemain.textContent = s.remainTodos + ' 条';
         DOM.sumTask.textContent = `${s.doneTodos} / ${s.totalTodos}`;
-        // 百分比构成说明
-        if (DOM.ringBreakdown) {
-            const parts = [];
-            if (s.studyRate !== null) parts.push(`学习 ${Math.round(s.studyRate)}%`);
-            if (s.todoRate !== null) parts.push(`待办 ${Math.round(s.todoRate)}%`);
-            DOM.ringBreakdown.textContent = parts.length
-                ? parts.join(' + ')
-                : '打卡学习或勾选待办后开始累计';
-        }
     }
 
     function renderCalendar() {
