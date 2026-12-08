@@ -127,6 +127,8 @@ const Planner = (function () {
         } else {
             percent = 0;
         }
+        // 待办全部完成 → 任务即完成，直接 100%（与剩余天数无关）
+        if (totalTodos > 0 && doneTodos === totalTodos) percent = 100;
         const merged = mergeTaskCheckIns(project);
         const streak = calcStreak(merged);
 

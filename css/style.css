@@ -1250,6 +1250,15 @@ input, select, textarea { font-family: inherit; font-size: inherit; color: inher
     z-index: 1;
 }
 #noteTextarea::placeholder { color: rgba(139, 107, 72, 0.5); }
+/* 便签滚动条透明，不抢纸张观感 */
+#noteTextarea {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+}
+#noteTextarea::-webkit-scrollbar { width: 8px; }
+#noteTextarea::-webkit-scrollbar-track { background: transparent; }
+#noteTextarea::-webkit-scrollbar-thumb { background: transparent; border-radius: 4px; }
+#noteTextarea:hover::-webkit-scrollbar-thumb { background: rgba(139, 107, 72, 0.18); }
 
 /* 打卡时长输入 */
 .note-hours-row {
